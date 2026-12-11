@@ -92,9 +92,6 @@ KHU BUS는 경희대학교 국제캠퍼스에서 다음 수업까지 15분 안�
 
 <h2>Team IDLE</h2>
 
-<p>경희대학교 디자인적 사고</p>
-
-<!-- 실제 사진을 추가하면 해당 팀원 img의 src를 docs/images/team/chaewon.png, docs/images/team/seungwoo.png, docs/images/team/junyoung.png 중 대응 경로로 바꿉니다. 정사각형 이미지를 사용하고 alt에 팀원 이름을 넣습니다. -->
 <table width="100%">
   <tr>
     <td width="33.33%" align="center" valign="top">
