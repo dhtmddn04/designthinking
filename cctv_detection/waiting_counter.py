@@ -1,21 +1,20 @@
+"""정문 웹캠에서 대기구역의 인원을 집계해 백엔드로 보낸다."""
+
+import time
 from collections import deque
 from statistics import median
-import time
 
 import cv2
 import requests
 from ultralytics import YOLO
 
-# =========================
-# 1. YOLO 모델 불러오기
-# =========================
+# YOLO 모델 불러오기
 model = YOLO("yolov8n.pt")
 
-# =========================
 # 서버 설정
-# =========================
 SERVER_URL = "http://localhost:3000/api/waiting-count"
 SEND_INTERVAL_SECONDS = 10
+
 
 def send_waiting_count(count):
     """검출된 정문 대기인원 수를 Node.js 서버로 전송한다."""
@@ -35,9 +34,7 @@ def send_waiting_count(count):
     except requests.RequestException as error:
         print(f"[서버 전송 실패] {error}")
 
-# =========================
-# 2. 노트북 웹캠 실행
-# =========================
+# 노트북 웹캠 실행
 cap = cv2.VideoCapture(0)
 
 if not cap.isOpened():
@@ -45,7 +42,7 @@ if not cap.isOpened():
     print("다른 프로그램이 카메라를 사용 중인지 확인하세요.")
     exit()
 
-# 최근 검출 인원 저장: 숫자 흔들림 방지
+# 최근 최대 7개 프레임의 중앙값을 사용해 순간 검출 편차를 줄인다.
 recent_counts = deque(maxlen=7)
 last_stable_count = -1
 last_sent_time = 0.0
@@ -59,9 +56,7 @@ while True:
 
     height, width, _ = frame.shape
 
-    # =========================
-    # 3. 대기구역 설정
-    # =========================
+    # 대기구역 설정
     # 카메라 화면 중앙 아래쪽을 정류장 대기구역으로 가정
     roi_x1 = int(width * 0.15)
     roi_y1 = int(height * 0.35)
@@ -87,9 +82,7 @@ while True:
         2,
     )
 
-    # =========================
-    # 4. 사람 객체검출
-    # =========================
+    # 사람 객체검출
     results = model(frame, classes=[0], conf=0.35, verbose=False)
 
     current_count = 0
@@ -110,10 +103,10 @@ while True:
 
             if is_inside_waiting_zone:
                 current_count += 1
-                box_color = (0, 255, 0)       # 초록색: 대기인원 포함
+                box_color = (0, 255, 0)  # 초록색: 대기인원 포함
                 label = "waiting"
             else:
-                box_color = (0, 165, 255)     # 주황색: 대기구역 밖
+                box_color = (0, 165, 255)  # 주황색: 대기구역 밖
                 label = "outside"
 
             # 사람 박스 표시
@@ -132,14 +125,13 @@ while True:
                 2,
             )
 
-    # =========================
-    # 5. 인원 수 안정화
-    # =========================
+    # 인원 수 안정화
     recent_counts.append(current_count)
     stable_count = int(median(recent_counts))
 
     current_time = time.time()
 
+    # 인원이 바뀌면 즉시 전송하고, 그대로여도 정해진 주기에 전송한다.
     should_send = (
         stable_count != last_stable_count
         or current_time - last_sent_time >= SEND_INTERVAL_SECONDS
@@ -153,9 +145,7 @@ while True:
         last_stable_count = stable_count
         last_sent_time = current_time
 
-    # =========================
-    # 6. 화면 표시
-    # =========================
+    # 화면 표시
     cv2.putText(
         frame,
         "Station: Main Gate",

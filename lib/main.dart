@@ -5,6 +5,7 @@ import 'l10n/app_localizations.dart';
 import 'screens/main_screen.dart';
 import 'services/locale_controller.dart';
 
+/// 저장된 표시 언어를 복원한 뒤 앱을 시작한다.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocaleController.loadSavedLocale();

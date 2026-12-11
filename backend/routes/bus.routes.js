@@ -1,5 +1,7 @@
+/** 정류장별 도착정보와 9번 저상버스 탑승 추천을 제공한다. */
 const express = require('express');
 const db = require('../db');
+const { getKoreanWeekday, timeToMinute } = require('../utils/local-time');
 
 const router = express.Router();
 
@@ -12,20 +14,7 @@ const realtimeStationMap = {
   전정대_M5107: '203000125',
 };
 
-const targetBusNumbersByStation = {
-  외대: ['9', '1112', '5100', '7000', 'M5107'],
-  정문: ['9', '1112', '5100', '7000', 'M5107'],
-};
-
 const allowedStations = ['전정대'];
-const allowedBusNumbers = ['9', '1112', '5100', '7000', 'M5107'];
-
-const dayMap = ['일', '월', '화', '수', '목', '금', '토'];
-
-const timeToMinute = (time) => {
-  const [hour, minute] = time.split(':').map(Number);
-  return hour * 60 + minute;
-};
 
 const formatArrivalText = (minute) => {
   if (minute === 0) return '곧 출발';
@@ -60,6 +49,25 @@ const minuteToTime = (totalMinute) => {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 };
 
+const requestGbisArrivals = (stationId, serviceKey) => {
+  const params = new URLSearchParams({
+    serviceKey,
+    stationId,
+    format: 'json',
+  });
+  return fetch(`${GBIS_BASE_URL}?${params.toString()}`);
+};
+
+// GBIS는 한 대의 도착정보를 배열 대신 객체로 반환할 수 있다.
+const getGbisArrivalList = (data) => {
+  const rawList = data?.response?.msgBody?.busArrivalList ?? [];
+  return Array.isArray(rawList) ? rawList : [rawList];
+};
+
+/**
+ * GBIS 도착정보에서 지정 노선만 골라 앱에 필요한 필드를 만든다.
+ * arrivalMinuteOffset으로 기준 정류장과 조회 정류장 간 시간차를 반영한다.
+ */
 const fetchRealtimeArrivals = async ({
   stationId,
   targetBusNumbers,
@@ -68,15 +76,7 @@ const fetchRealtimeArrivals = async ({
 }) => {
   const serviceKey = process.env.GBIS_API_KEY;
 
-  const params = new URLSearchParams({
-    serviceKey,
-    stationId,
-    format: 'json',
-  });
-
-  const gbisUrl = `${GBIS_BASE_URL}?${params.toString()}`;
-
-  const gbisResponse = await fetch(gbisUrl);
+  const gbisResponse = await requestGbisArrivals(stationId, serviceKey);
 
   if (!gbisResponse.ok) {
     const error = new Error('GBIS API 호출에 실패했습니다.');
@@ -106,9 +106,7 @@ const fetchRealtimeArrivals = async ({
     throw error;
   }
 
-  const rawList = gbisData?.response?.msgBody?.busArrivalList ?? [];
-
-  const busArrivalList = Array.isArray(rawList) ? rawList : [rawList];
+  const busArrivalList = getGbisArrivalList(gbisData);
 
   return busArrivalList
     .map((item) => {
@@ -164,11 +162,6 @@ const isValidTimeText = (time) => {
   );
 };
 
-const getTodayKorean = () => {
-  const now = new Date();
-  return dayMap[now.getDay()];
-};
-
 // 전정대 고정 시간표 기준 다음 출발 버스 조회
 router.get('/timetable/next', async (req, res) => {
   const stationName = req.query.stationName?.trim() || '전정대';
@@ -179,9 +172,13 @@ router.get('/timetable/next', async (req, res) => {
       message: '지원하지 않는 정류장입니다.',
     });
   }
-/*
+
   const now = new Date();
-  const today = dayMap[now.getDay()];
+
+  const requestedDayOfWeek = req.query.dayOfWeek?.trim();
+  const requestedTime = req.query.time?.trim();
+
+  const today = requestedDayOfWeek || getKoreanWeekday(now);
 
   if (!['월', '화', '수', '목', '금'].includes(today)) {
     return res.json({
@@ -193,46 +190,27 @@ router.get('/timetable/next', async (req, res) => {
     });
   }
 
-  const currentMinute = now.getHours() * 60 + now.getMinutes();*/
+  let currentMinute = now.getHours() * 60 + now.getMinutes();
 
-  const now = new Date();
+  if (requestedTime) {
+    const [hour, minute] = requestedTime.split(':').map(Number);
 
-const requestedDayOfWeek = req.query.dayOfWeek?.trim();
-const requestedTime = req.query.time?.trim();
-
-const today = requestedDayOfWeek || dayMap[now.getDay()];
-
-if (!['월', '화', '수', '목', '금'].includes(today)) {
-  return res.json({
-    success: true,
-    stationName,
-    dayOfWeek: today,
-    arrivals: [],
-    message: '주말 시간표는 아직 등록되어 있지 않습니다.',
-  });
-}
-
-let currentMinute = now.getHours() * 60 + now.getMinutes();
-
-if (requestedTime) {
-  const [hour, minute] = requestedTime.split(':').map(Number);
-
-  if (
-    Number.isInteger(hour) &&
-    Number.isInteger(minute) &&
-    hour >= 0 &&
-    hour <= 23 &&
-    minute >= 0 &&
-    minute <= 59
-  ) {
-    currentMinute = hour * 60 + minute;
-  } else {
-    return res.status(400).json({
-      success: false,
-      message: 'time 형식이 올바르지 않습니다. 예: 09:00',
-    });
+    if (
+      Number.isInteger(hour) &&
+      Number.isInteger(minute) &&
+      hour >= 0 &&
+      hour <= 23 &&
+      minute >= 0 &&
+      minute <= 59
+    ) {
+      currentMinute = hour * 60 + minute;
+    } else {
+      return res.status(400).json({
+        success: false,
+        message: 'time 형식이 올바르지 않습니다. 예: 09:00',
+      });
+    }
   }
-}
 
   try {
     const [rows] = await db.query(
@@ -272,6 +250,7 @@ if (requestedTime) {
       .map((busNumber) => nextByBus[busNumber])
       .filter(Boolean);
 
+    // 전정대 고정 시간표에 M5107 실시간 도착을 더한다. GBIS 오류 시 고정 시간표만 반환한다.
     try {
       const m5107Arrivals = await fetchRealtimeArrivals({
         stationId: realtimeStationMap['전정대_M5107'],
@@ -345,6 +324,7 @@ router.get('/realtime/next', async (req, res) => {
     }
 
     if (stationName === '외대') {
+      // M5107은 정문 도착 정보에 1분을 더해 표시한다.
       const normalArrivals = await fetchRealtimeArrivals({
         stationId: realtimeStationMap['외대'],
         targetBusNumbers: ['9', '1112', '5100', '7000'],
@@ -397,6 +377,10 @@ const saveBoardingTime = async (reservationId, boardingTime) => {
   );
 };
 
+/**
+ * 저장된 탑승정보를 먼저 확인한다. 미확정 예약은 예약 60분 전부터 15분 전까지
+ * 조회하며, 마감 시각까지 도착할 수 있는 9번 버스의 탑승 시각을 확정한다.
+ */
 const resolveBoardingRecommendation = async ({
   userId,
   stationName,
@@ -506,14 +490,7 @@ const resolveBoardingRecommendation = async ({
       };
     }
 
-    const params = new URLSearchParams({
-      serviceKey,
-      stationId,
-      format: 'json',
-    });
-
-    const gbisUrl = `${GBIS_BASE_URL}?${params.toString()}`;
-    const gbisResponse = await fetch(gbisUrl);
+    const gbisResponse = await requestGbisArrivals(stationId, serviceKey);
 
     if (!gbisResponse.ok) {
       return {
@@ -544,8 +521,7 @@ const resolveBoardingRecommendation = async ({
       };
     }
 
-    const rawList = gbisData?.response?.msgBody?.busArrivalList ?? [];
-    const busArrivalList = Array.isArray(rawList) ? rawList : [rawList];
+    const busArrivalList = getGbisArrivalList(gbisData);
 
     const nineBus = busArrivalList
       .map((item) => {
@@ -629,7 +605,7 @@ const resolveBoardingRecommendation = async ({
   }
 
   if (stationName === '전정대') {
-    const today = getTodayKorean();
+    const today = getKoreanWeekday(new Date());
 
     if (!['월', '화', '수', '목', '금'].includes(today)) {
       return {
@@ -774,6 +750,7 @@ router.get('/boarding-recommendation', async (req, res) => {
   }
 });
 
+// 서버 시작 시와 이후 매분, 미확정 활성 예약의 탑승정보를 확인한다.
 const processPendingBoardingRecommendations = async () => {
   try {
     const [reservations] = await db.query(

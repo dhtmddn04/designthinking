@@ -1,19 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 추천 수단 멘트 아래에 붙이는 ? 뱃지 + 툴팁 위젯
-///
-/// 사용 예시:
-/// ```dart
-/// Column(
-///   children: [
-///     Text('버스 탑승을 권장합니다', style: ...),
-///     const SizedBox(height: 8),
-///     RecommendationReasonBadge(
-///       reason: '버스로 수업 시간 안에 도착할 수 있어 버스를 추천합니다.',
-///     ),
-///   ],
-/// )
-/// ```
+/// 물음표 버튼을 눌러 추천 이유를 펼치거나 접는 배지.
 class RecommendationReasonBadge extends StatefulWidget {
   final String reason;
 
@@ -24,8 +11,7 @@ class RecommendationReasonBadge extends StatefulWidget {
       _RecommendationReasonBadgeState();
 }
 
-class _RecommendationReasonBadgeState
-    extends State<RecommendationReasonBadge>
+class _RecommendationReasonBadgeState extends State<RecommendationReasonBadge>
     with SingleTickerProviderStateMixin {
   bool _visible = false;
   late AnimationController _controller;
@@ -66,7 +52,6 @@ class _RecommendationReasonBadgeState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // ── ? 버튼 ──────────────────────────────────────────────
         GestureDetector(
           onTap: _toggle,
           child: AnimatedContainer(
@@ -74,7 +59,9 @@ class _RecommendationReasonBadgeState
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: _visible ? const Color(0xFFD32F2F) : const Color(0xFFE53935),
+              color: _visible
+                  ? const Color(0xFFD32F2F)
+                  : const Color(0xFFE53935),
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
@@ -98,7 +85,6 @@ class _RecommendationReasonBadgeState
           ),
         ),
 
-        // ── 멘트 말풍선 ──────────────────────────────────────────
         if (_visible) ...[
           const SizedBox(height: 10),
           FadeTransition(

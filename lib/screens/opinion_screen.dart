@@ -1,29 +1,20 @@
-import 'package:flutter/material.dart';
 import 'dart:async';
-import 'dart:math';
+
+import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import '../services/api_service.dart';
+
 import '../l10n/app_localizations.dart';
+import '../services/api_service.dart';
+import '../utils/campus_stations.dart';
+import '../utils/campus_time.dart';
+import 'route_recommendation.dart';
 
-// ──────────────────────────────────────────────
-//  상수 데이터
-// ──────────────────────────────────────────────
-const List<String> _locations = ['정문', '외대', '전정대'];
 const List<String> _congestionLevels = ['여유', '보통', '약간 혼잡', '혼잡'];
-const List<String> _tabLabels = ['정문', '외대', '전정대'];
 const Duration _cooldown = Duration(minutes: 5);
-
-const Map<String, Map<String, double>> _stationCoordinates = {
-  '정문': {'lat': 37.2475167, 'lng': 127.0779039},
-  '외대': {'lat': 37.24512, 'lng': 127.078460},
-  '전정대': {'lat': 37.24051, 'lng': 127.0825},
-};
 
 const double _nearStationThresholdMeters = 50.0;
 
-// ──────────────────────────────────────────────
-//  StatefulWidget
-// ──────────────────────────────────────────────
+/// 정류장별 혼잡도 제보와 최근 집계를 표시하는 탭.
 class OpinionScreen extends StatefulWidget {
   final int? userId;
 
@@ -33,53 +24,30 @@ class OpinionScreen extends StatefulWidget {
   State<OpinionScreen> createState() => _OpinionScreenState();
 }
 
-// ──────────────────────────────────────────────
-//  State  (AutomaticKeepAliveClientMixin → 탭 이동 시 State 유지)
-// ──────────────────────────────────────────────
 class _OpinionScreenState extends State<OpinionScreen>
     with AutomaticKeepAliveClientMixin {
-  // ── 드롭다운 선택 상태 (null = 미선택) ──────
+  // 드롭다운 선택 상태 (null = 미선택)
   String? _selectedLocation;
   String? _selectedCongestion;
   StreamSubscription<Position>? _positionSubscription;
   Position? _currentPosition;
   bool _locationPermissionGranted = false;
 
-  // 근처 정류장으로 테스트 해보고 싶다면 true / 테스트 끝나면 false
-  static const bool _useTestNearStation = false; // 테스트 끝나면 false로 변경
+  // 테스트 모드를 켜면 정류장 선택만으로 위치 조건을 통과한다.
+  static const bool _useTestNearStation = false;
 
-  bool get _isWeekend {
-    final now = DateTime.now();
-    return now.weekday == DateTime.saturday || now.weekday == DateTime.sunday;
-    //return false;
-  }
+  bool get _isWeekend => isWeekend(DateTime.now());
 
-  String _stationDisplayName(String station) {
-    final l10n = AppLocalizations.of(context)!;
-
-    switch (station) {
-      case '정문':
-        return l10n.mainGateStation;
-      case '외대':
-        return l10n.oedaeStation;
-      case '전정대':
-        return l10n.jeonjeongdaeStation;
-      default:
-        return station;
-    }
-  }
-
-  // ── 탭 선택 상태 ─────────────────────────────
+  // 탭 선택 상태
   int _selectedTab = 0;
 
-  // ── 혼잡도 카운트 데이터 ─────────────────────
+  // 혼잡도 카운트 데이터
   final Map<String, Map<String, int>> _counts = {
-    for (final loc in _tabLabels)
+    for (final loc in campusStationNames)
       loc: {for (final level in _congestionLevels) level: 0},
   };
 
-  // ── 마지막 제보 시각 ─────────────────────────
-  // ── 사용자별 마지막 제보 시각 ─────────────────
+  // 사용자별 제보 시각으로 5분 쿨다운을 계산한다.
   static final Map<int, DateTime> _lastReportedAtByUser = {};
 
   DateTime? get _lastReportedAt {
@@ -89,18 +57,17 @@ class _OpinionScreenState extends State<OpinionScreen>
     return _lastReportedAtByUser[userId];
   }
 
-  // ── 1초 타이머 (쿨다운 카운트다운) ───────────
+  // 1초 타이머 (쿨다운 카운트다운)
   Timer? _ticker;
   Timer? _summaryTimer;
 
-  // ── 테마 색상 ────────────────────────────────
+  // 테마 색상
   static const Color _primary = Color(0xFF2563EB);
   static const Color _barColor = Color(0xFF2563EB);
   static const Color _barBg = Color(0xFFE5E7EB);
   static const Color _textDark = Color(0xFF111827);
   static const Color _textGray = Color(0xFF6B7280);
 
-  // ── AutomaticKeepAliveClientMixin 필수 ───────
   @override
   bool get wantKeepAlive => true;
 
@@ -128,7 +95,7 @@ class _OpinionScreenState extends State<OpinionScreen>
     super.dispose();
   }
 
-  // ── 쿨다운 계산 ──────────────────────────────
+  // 쿨다운 계산
   Duration get _remainingCooldown {
     if (_lastReportedAt == null) return Duration.zero;
     final elapsed = DateTime.now().difference(_lastReportedAt!);
@@ -166,28 +133,6 @@ class _OpinionScreenState extends State<OpinionScreen>
     }
   }
 
-  double _toRad(double deg) => deg * pi / 180;
-
-  double _calculateDistance(
-    double lat1,
-    double lng1,
-    double lat2,
-    double lng2,
-  ) {
-    const earthRadius = 6371000.0;
-
-    final dLat = _toRad(lat2 - lat1);
-    final dLng = _toRad(lng2 - lng1);
-
-    final a =
-        sin(dLat / 2) * sin(dLat / 2) +
-        cos(_toRad(lat1)) * cos(_toRad(lat2)) * sin(dLng / 2) * sin(dLng / 2);
-
-    final c = 2 * atan2(sqrt(a), sqrt(1 - a));
-
-    return earthRadius * c;
-  }
-
   bool get _isNearSelectedLocation {
     final location = _selectedLocation;
 
@@ -198,10 +143,10 @@ class _OpinionScreenState extends State<OpinionScreen>
 
     if (!_locationPermissionGranted || _currentPosition == null) return false;
 
-    final coords = _stationCoordinates[location];
+    final coords = stationCoordinates[location];
     if (coords == null) return false;
 
-    final distance = _calculateDistance(
+    final distance = RouteRecommender.haversineMeters(
       _currentPosition!.latitude,
       _currentPosition!.longitude,
       coords['lat']!,
@@ -219,7 +164,9 @@ class _OpinionScreenState extends State<OpinionScreen>
     }
 
     if (_useTestNearStation) {
-      return l10n.testModeNearStop(_stationDisplayName(_selectedLocation!));
+      return l10n.testModeNearStop(
+        stationDisplayName(context, _selectedLocation!),
+      );
     }
 
     if (!_locationPermissionGranted) {
@@ -230,12 +177,12 @@ class _OpinionScreenState extends State<OpinionScreen>
       return l10n.checkingLocation;
     }
 
-    final coords = _stationCoordinates[_selectedLocation];
+    final coords = stationCoordinates[_selectedLocation];
     if (coords == null) {
       return l10n.cannotCheckStopLocation;
     }
 
-    final distance = _calculateDistance(
+    final distance = RouteRecommender.haversineMeters(
       _currentPosition!.latitude,
       _currentPosition!.longitude,
       coords['lat']!,
@@ -248,7 +195,7 @@ class _OpinionScreenState extends State<OpinionScreen>
 
     if (distance <= _nearStationThresholdMeters) {
       return l10n.nearSelectedStop(
-        _stationDisplayName(_selectedLocation!),
+        stationDisplayName(context, _selectedLocation!),
         distanceText,
       );
     }
@@ -350,7 +297,7 @@ class _OpinionScreenState extends State<OpinionScreen>
     );
   }
 
-  // ── 제보 처리 ────────────────────────────────
+  // 제보 처리
   Future<void> _submitReport() async {
     final l10n = AppLocalizations.of(context)!;
     if (widget.userId == null) {
@@ -435,7 +382,7 @@ class _OpinionScreenState extends State<OpinionScreen>
           _lastReportedAtByUser[widget.userId!] = DateTime.now();
         });
 
-        final tabIndex = _tabLabels.indexOf(_selectedLocation!);
+        final tabIndex = campusStationNames.indexOf(_selectedLocation!);
         if (tabIndex != -1) {
           setState(() {
             _selectedTab = tabIndex;
@@ -450,7 +397,7 @@ class _OpinionScreenState extends State<OpinionScreen>
           SnackBar(
             content: Text(
               l10n.reportSubmitSuccess(
-                _stationDisplayName(_selectedLocation!),
+                stationDisplayName(context, _selectedLocation!),
                 _congestionDisplayText(_selectedCongestion!),
               ),
             ),
@@ -499,7 +446,7 @@ class _OpinionScreenState extends State<OpinionScreen>
         final summaries = result['summaries'] as Map<String, dynamic>;
 
         setState(() {
-          for (final location in _locations) {
+          for (final location in campusStationNames) {
             final summary = summaries[location];
             if (summary == null) continue;
 
@@ -516,7 +463,7 @@ class _OpinionScreenState extends State<OpinionScreen>
     }
   }
 
-  // ── 쿨다운 다이얼로그 ────────────────────────
+  // 쿨다운 다이얼로그
   void _showCooldownDialog() {
     final l10n = AppLocalizations.of(context)!;
 
@@ -554,22 +501,21 @@ class _OpinionScreenState extends State<OpinionScreen>
     );
   }
 
-  // ── 현재 탭 전체 건수 ────────────────────────
+  // 현재 탭 전체 건수
   int get _currentTotal {
-    final loc = _tabLabels[_selectedTab];
+    final loc = campusStationNames[_selectedTab];
     return _counts[loc]!.values.fold(0, (a, b) => a + b);
   }
 
-  // ── 현재 탭 최다 혼잡도 (highlight) ──────────
+  // 동률이면 혼잡도 표시 순서에서 먼저 나오는 단계를 강조한다.
   String? get _highlightLevel {
-    final loc = _tabLabels[_selectedTab];
+    final loc = campusStationNames[_selectedTab];
     final map = _counts[loc]!;
     final total = map.values.fold(0, (a, b) => a + b);
     if (total == 0) return null;
     return map.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
   }
 
-  // ────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -585,7 +531,7 @@ class _OpinionScreenState extends State<OpinionScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── 제목 ──────────────────────
+              // 제목
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 44, 20, 0),
                 child: Text(
@@ -608,7 +554,7 @@ class _OpinionScreenState extends State<OpinionScreen>
               ),
               const SizedBox(height: 24),
 
-              // ── 드롭다운 ──────────────────
+              // 드롭다운
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Row(
@@ -629,7 +575,7 @@ class _OpinionScreenState extends State<OpinionScreen>
                           _buildDropdown(
                             value: _selectedLocation,
                             hint: l10n.selectLocation,
-                            items: _locations,
+                            items: campusStationNames,
                             onChanged: (v) =>
                                 setState(() => _selectedLocation = v),
                           ),
@@ -670,7 +616,7 @@ class _OpinionScreenState extends State<OpinionScreen>
 
               const SizedBox(height: 16),
 
-              // ── 제보하기 버튼 ──────────────
+              // 제보하기 버튼
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: SizedBox(
@@ -715,7 +661,7 @@ class _OpinionScreenState extends State<OpinionScreen>
                 ),
               ),
               const SizedBox(height: 32),
-              // ── 실시간 제보 현황 헤더 ──────
+              // 실시간 제보 현황 헤더
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Row(
@@ -761,7 +707,7 @@ class _OpinionScreenState extends State<OpinionScreen>
               ),
               const SizedBox(height: 16),
 
-              // ── 탭 바 ─────────────────────
+              // 탭 바
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Container(
@@ -771,7 +717,7 @@ class _OpinionScreenState extends State<OpinionScreen>
                   ),
                   padding: const EdgeInsets.all(4),
                   child: Row(
-                    children: List.generate(_tabLabels.length, (i) {
+                    children: List.generate(campusStationNames.length, (i) {
                       final isSelected = _selectedTab == i;
                       return Expanded(
                         child: GestureDetector(
@@ -785,7 +731,10 @@ class _OpinionScreenState extends State<OpinionScreen>
                             ),
                             alignment: Alignment.center,
                             child: Text(
-                              _stationDisplayName(_tabLabels[i]),
+                              stationDisplayName(
+                                context,
+                                campusStationNames[i],
+                              ),
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -801,7 +750,7 @@ class _OpinionScreenState extends State<OpinionScreen>
               ),
               const SizedBox(height: 16),
 
-              // ── 혼잡도 카드 ───────────────
+              // 혼잡도 카드
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Container(
@@ -826,7 +775,10 @@ class _OpinionScreenState extends State<OpinionScreen>
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            _stationDisplayName(_tabLabels[_selectedTab]),
+                            stationDisplayName(
+                              context,
+                              campusStationNames[_selectedTab],
+                            ),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -844,7 +796,7 @@ class _OpinionScreenState extends State<OpinionScreen>
                       ),
                       const SizedBox(height: 18),
                       ...() {
-                        final loc = _tabLabels[_selectedTab];
+                        final loc = campusStationNames[_selectedTab];
                         final total = _currentTotal;
                         final highlight = _highlightLevel;
                         return _congestionLevels.map((level) {
@@ -865,7 +817,7 @@ class _OpinionScreenState extends State<OpinionScreen>
               ),
               const SizedBox(height: 12),
 
-              // ── 하단 안내 문구 (가운데 정렬) ─
+              // 하단 안내 문구 (가운데 정렬)
               SizedBox(
                 width: double.infinity,
                 child: Text(
@@ -880,7 +832,7 @@ class _OpinionScreenState extends State<OpinionScreen>
 
               const SizedBox(height: 12),
 
-              // ── CCTV 보완 안내 박스 ─
+              // CCTV 보완 안내 박스
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Container(
@@ -974,7 +926,7 @@ class _OpinionScreenState extends State<OpinionScreen>
     );
   }
 
-  // ── 드롭다운 빌더 ────────────────────────────
+  // 드롭다운 빌더
   Widget _buildDropdown({
     required String? value,
     required String hint,
@@ -1016,8 +968,8 @@ class _OpinionScreenState extends State<OpinionScreen>
                   child: Text(
                     items == _congestionLevels
                         ? _congestionDisplayText(e)
-                        : items == _locations
-                        ? _stationDisplayName(e)
+                        : items == campusStationNames
+                        ? stationDisplayName(context, e)
                         : e,
                   ),
                 ),
@@ -1030,9 +982,6 @@ class _OpinionScreenState extends State<OpinionScreen>
   }
 }
 
-// ──────────────────────────────────────────────
-//  혼잡도 바 위젯
-// ──────────────────────────────────────────────
 class _CongestionBar extends StatelessWidget {
   final String label;
   final int count;

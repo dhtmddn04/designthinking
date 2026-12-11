@@ -1,13 +1,13 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../services/api_service.dart';
-import '../widgets/language_icon_button.dart';
-import '../l10n/app_localizations.dart';
-// ─────────────────────────────────────────────
-// 데이터 모델
-// ─────────────────────────────────────────────
 
+import '../l10n/app_localizations.dart';
+import '../services/api_service.dart';
+import '../utils/campus_time.dart';
+import '../widgets/language_icon_button.dart';
+
+/// 화면 표시용 수업 항목. 시작·종료 시각은 자정 기준 분으로 보관한다.
 class TimetableEntry {
   final int? id;
   final String day;
@@ -30,6 +30,7 @@ class TimetableEntry {
   String get room => '$buildingName $roomNumber'.trim();
 }
 
+/// 샘플 시간표. 현재 화면은 사용자 시간표 API에서 목록을 읽는다.
 final List<TimetableEntry> initialTimetable = [
   TimetableEntry(
     day: '월',
@@ -89,10 +90,7 @@ final List<TimetableEntry> initialTimetable = [
   ),
 ];
 
-// ─────────────────────────────────────────────
-// 프로필 탭 메인 화면
-// ─────────────────────────────────────────────
-
+/// 현재 사용자 상태에 따라 로그인, 회원가입 또는 프로필 화면을 표시한다.
 class ProfileScreen extends StatefulWidget {
   final int? userId;
   final String? username;
@@ -182,20 +180,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await widget.onProfileUpdated(user);
   }
 
-  int? _parseTimeToMinute(String? text) {
-    if (text == null) return null;
-
-    final parts = text.trim().split(':');
-    if (parts.length != 2) return null;
-
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-
-    if (hour == null || minute == null) return null;
-
-    return hour * 60 + minute;
-  }
-
   Future<void> _loadTimetable(int userId) async {
     try {
       final result = await ApiService.getSchedules(userId: userId);
@@ -219,8 +203,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             final index = entry.key;
             final schedule = entry.value;
 
-            final startMinute = _parseTimeToMinute(schedule['startTime']) ?? 0;
-            final endMinute = _parseTimeToMinute(schedule['endTime']) ?? 0;
+            final startMinute =
+                parseScheduleTimeToMinutes(schedule['startTime']) ?? 0;
+            final endMinute =
+                parseScheduleTimeToMinutes(schedule['endTime']) ?? 0;
 
             final buildingName = schedule['buildingName'] ?? '';
             final roomNumber = schedule['roomNumber'] ?? '';
@@ -323,10 +309,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-// ─────────────────────────────────────────────
-// 로그인 화면
-// ─────────────────────────────────────────────
-
+/// 인증 결과와 자동 로그인 선택값을 상위 화면에 전달하는 로그인 화면.
 class LoginView extends StatefulWidget {
   final String languageCode;
   final Future<void> Function(String code) onLanguageChanged;
@@ -574,9 +557,49 @@ class _LoginViewState extends State<LoginView> {
   }
 }
 
-// ─────────────────────────────────────────────
-// 회원가입 화면
-// ─────────────────────────────────────────────
+// 회원가입과 프로필 수정에서 같은 4자리 전화번호 입력란을 사용한다.
+Widget _buildPhonePartField({
+  required TextEditingController controller,
+  required String hintText,
+  FocusNode? focusNode,
+  void Function(String)? onChanged,
+}) {
+  return TextField(
+    controller: controller,
+    focusNode: focusNode,
+    keyboardType: TextInputType.number,
+    textAlign: TextAlign.center,
+    maxLength: 4,
+    inputFormatters: [
+      FilteringTextInputFormatter.digitsOnly,
+      LengthLimitingTextInputFormatter(4),
+    ],
+    onChanged: onChanged,
+    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    decoration: InputDecoration(
+      counterText: '',
+      hintText: hintText,
+      hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.7),
+      ),
+    ),
+  );
+}
+
+/// 아이디, 비밀번호, 연락처와 휠체어 사용 여부를 입력받는 회원가입 화면.
 class SignupView extends StatefulWidget {
   final String languageCode;
   final Future<void> Function(String code) onLanguageChanged;
@@ -614,50 +637,6 @@ class _SignupViewState extends State<SignupView> {
     _phoneLastController.dispose();
     _phoneLastFocusNode.dispose();
     super.dispose();
-  }
-
-  Widget _buildPhonePartField({
-    required TextEditingController controller,
-    required String hintText,
-    FocusNode? focusNode,
-    void Function(String)? onChanged,
-  }) {
-    return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      keyboardType: TextInputType.number,
-      textAlign: TextAlign.center,
-      maxLength: 4,
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(4),
-      ],
-      onChanged: onChanged,
-      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-      decoration: InputDecoration(
-        counterText: '',
-        hintText: hintText,
-        hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 14,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.7),
-        ),
-      ),
-    );
   }
 
   @override
@@ -959,10 +938,7 @@ class _SignupViewState extends State<SignupView> {
   }
 }
 
-// ─────────────────────────────────────────────
-// 로그인 후 프로필 화면
-// ─────────────────────────────────────────────
-
+/// 사용자 정보와 시간표를 표시하고 수정 화면을 연다.
 class ProfileContentView extends StatelessWidget {
   final int? userId;
   final String username;
@@ -1287,6 +1263,7 @@ class _ProfileInfoRow extends StatelessWidget {
   }
 }
 
+/// 휴대전화 번호와 휠체어 사용 여부를 수정하는 화면.
 class ProfileEditScreen extends StatefulWidget {
   final int userId;
   final String username;
@@ -1338,50 +1315,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     _phoneLastController.dispose();
     _phoneLastFocusNode.dispose();
     super.dispose();
-  }
-
-  Widget _buildPhonePartField({
-    required TextEditingController controller,
-    required String hintText,
-    FocusNode? focusNode,
-    void Function(String)? onChanged,
-  }) {
-    return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      keyboardType: TextInputType.number,
-      textAlign: TextAlign.center,
-      maxLength: 4,
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(4),
-      ],
-      onChanged: onChanged,
-      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-      decoration: InputDecoration(
-        counterText: '',
-        hintText: hintText,
-        hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 14,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.7),
-        ),
-      ),
-    );
   }
 
   Future<void> _saveProfile() async {
@@ -1629,10 +1562,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   }
 }
 
-// ─────────────────────────────────────────────
-// 시간표 편집 화면
-// ─────────────────────────────────────────────
-
+/// 사용자 시간표를 추가·수정·삭제하고 결과를 상위 화면에 전달한다.
 class TimetableEditScreen extends StatefulWidget {
   final int? userId;
   final List<TimetableEntry> timetable;
@@ -1710,6 +1640,7 @@ class _TimetableEditScreenState extends State<TimetableEditScreen> {
     super.dispose();
   }
 
+  // 입력 시각은 24시간 범위 안에 있어야 한다.
   int? _parseTimeToMinute(String text) {
     final parts = text.trim().split(':');
     if (parts.length != 2) return null;
@@ -2738,10 +2669,6 @@ class _TimetableEditScreenState extends State<TimetableEditScreen> {
   }
 }
 
-// ─────────────────────────────────────────────
-// 시간표 그리드
-// ─────────────────────────────────────────────
-
 class TimetableGrid extends StatelessWidget {
   final List<TimetableEntry> timetable;
 
@@ -3065,10 +2992,6 @@ class TimetableGrid extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────
-// 공통 위젯
-// ─────────────────────────────────────────────
 
 Widget _buildLabel(String text) {
   return Align(

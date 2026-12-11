@@ -1,11 +1,15 @@
-import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
+
+import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+
+import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../utils/campus_stations.dart';
+import '../utils/campus_time.dart';
 import 'boarding_prediction_screen.dart';
 import 'route_recommendation.dart';
-import '../l10n/app_localizations.dart';
 
 enum TransportMode { none, bus, walk }
 
@@ -16,6 +20,7 @@ class BusRouteOption {
   const BusRouteOption({required this.travelMinutes, required this.routeText});
 }
 
+/// 수업과 정류장 정보를 바탕으로 이동 수단을 안내하는 홈 탭.
 class HomeScreen extends StatefulWidget {
   final int? userId;
   final int refreshVersion;
@@ -81,12 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  static const Map<String, Map<String, double>> stationCoordinates = {
-    '정문': {'lat': 37.2475167, 'lng': 127.0779039},
-    '외대': {'lat': 37.24512, 'lng': 127.078460},
-    '전정대': {'lat': 37.24051, 'lng': 127.0825},
-  };
-
+  // GPS에서 다음 수업 건물까지의 도보 시간을 계산할 때 사용한다.
   static const Map<String, Map<String, double>> destinationCoordinates = {
     '공학관': {'lat': 37.2464962, 'lng': 127.0808592},
     '외국어대학관': {'lat': 37.245336, 'lng': 127.077709},
@@ -192,8 +192,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return busRouteOptionsByStationAndBuilding[station]?[building];
   }
 
-  static const double nearStationThresholdMeters = 50.0;
-
   String? activeStation;
   Timer? _congestionTimer;
   Timer? _scheduleTimer;
@@ -201,9 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _waitingCountTimer;
   bool _isOpeningPrediction = false;
 
-  // ──────────────────────────────────────────────
-  // 원터치 혼잡도 제보
-  // ──────────────────────────────────────────────
+  // 원터치 제보 옵션과 화면에 표시할 색상.
   static const List<_QuickCongestionOption> _quickReportOptions = [
     _QuickCongestionOption(
       level: '여유',
@@ -266,7 +262,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<Map<String, dynamic>> _schedules = [];
   String _classTimeText = '-';
-  String _nextClassText = '-';
   int? _nextClassRemainMinute;
   String? _nextClassBuilding;
 
@@ -284,8 +279,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Map<String, int> waitingCountByStation = {};
   static const int busCapacity = 40;
-  final List<String> stations = ['정문', '외대', '전정대'];
+  final List<String> stations = [...campusStationNames];
 
+  // 첫 조회 전 표시할 초기값이며 조회에 성공한 데이터로 갱신한다.
   final Map<String, Map<String, dynamic>> stationData = {
     '정문': {
       'recommend': '버스',
@@ -350,15 +346,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_isWeekend) {
-        _applyWeekendNoBusInfo(selectedStation);
-        return;
-      }
-      if (selectedStation == '전정대') {
-        _loadJeonjeongdaeBusTimetable();
-      } else if (selectedStation == '정문' || selectedStation == '외대') {
-        _loadRealtimeBusTimetable(selectedStation);
-      }
+      _refreshBusTimetable(selectedStation);
     });
 
     _congestionTimer = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -374,26 +362,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _updateNextClassText();
     });
     _busTimetableTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (_isWeekend) {
-        _applyWeekendNoBusInfo(selectedStation);
-        return;
-      }
-      if (selectedStation == '전정대') {
-        _loadJeonjeongdaeBusTimetable();
-      } else if (selectedStation == '정문' || selectedStation == '외대') {
-        _loadRealtimeBusTimetable(selectedStation);
-      }
+      _refreshBusTimetable(selectedStation);
     });
-  }
-
-  int? _parseTimeToMinute(String? text) {
-    if (text == null) return null;
-    final parts = text.trim().split(':');
-    if (parts.length != 2) return null;
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-    if (hour == null || minute == null) return null;
-    return hour * 60 + minute;
   }
 
   String _formatRemainTime(int minute) {
@@ -413,7 +383,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_schedules.isEmpty) {
       setState(() {
         _classTimeText = '-';
-        _nextClassText = '-';
         _nextClassRemainMinute = null;
         _nextClassBuilding = null;
       });
@@ -429,7 +398,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     for (final schedule in _schedules) {
       if (schedule['dayOfWeek'] != today) continue;
-      final startMinute = _parseTimeToMinute(schedule['startTime']);
+      final startMinute = parseScheduleTimeToMinutes(schedule['startTime']);
       if (startMinute == null) continue;
       if (startMinute >= currentMinute) {
         final remain = startMinute - currentMinute;
@@ -442,11 +411,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (todayNextSchedule != null && todayRemainMinute != null) {
       final buildingName = todayNextSchedule['buildingName'] ?? '';
-      final roomNumber = todayNextSchedule['roomNumber'] ?? '';
-      final startTime = todayNextSchedule['startTime'] ?? '';
       setState(() {
         _classTimeText = _formatRemainTime(todayRemainMinute!);
-        _nextClassText = '$buildingName $roomNumber · $startTime';
         _nextClassRemainMinute = todayRemainMinute;
         _nextClassBuilding = buildingName.toString();
       });
@@ -455,7 +421,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       _classTimeText = '-';
-      _nextClassText = '-';
       _nextClassRemainMinute = null;
       _nextClassBuilding = null;
     });
@@ -468,7 +433,6 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _schedules = [];
         _classTimeText = '-';
-        _nextClassText = '-';
       });
       return;
     }
@@ -486,7 +450,6 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _schedules = [];
         _classTimeText = '-';
-        _nextClassText = '-';
       });
     }
   }
@@ -526,10 +489,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic> get currentData => stationData[selectedStation]!;
   bool get hasCurrentBusInfo => currentData['hasBusInfo'] == true;
 
-  bool get _isWeekend {
-    final now = DateTime.now();
-    return now.weekday == DateTime.saturday || now.weekday == DateTime.sunday;
-  }
+  bool get _isWeekend => isWeekend(DateTime.now());
 
   TransportMode get transportMode =>
       transportModeByStation[selectedStation] ?? TransportMode.none;
@@ -607,7 +567,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final coords = stationCoordinates[selectedStation];
     if (coords == null) return l10n.noLocationInfo;
 
-    final distance = _calculateDistance(
+    final distance = RouteRecommender.haversineMeters(
       _currentPosition!.latitude,
       _currentPosition!.longitude,
       coords['lat']!,
@@ -623,15 +583,18 @@ class _HomeScreenState extends State<HomeScreen> {
         : l10n.currentLocationToStation(distanceText);
   }
 
-  bool get isNearStation {
-    return true; // 테스트용
-  }
+  // 현재 홈 화면은 테스트 모드에서 근접 여부를 항상 true로 처리한다.
+  bool get isNearStation => true;
+
+  // GPS 근접 판단을 복원할 때 사용하는 기존 조건.
   /*
+  static const double nearStationThresholdMeters = 50.0;
+
   bool get isNearStation {
     if (!_locationPermissionGranted || _currentPosition == null) return false;
     final coords = stationCoordinates[selectedStation];
     if (coords == null) return false;
-    final distance = _calculateDistance(
+    final distance = RouteRecommender.haversineMeters(
       _currentPosition!.latitude,
       _currentPosition!.longitude,
       coords['lat']!,
@@ -639,24 +602,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     return distance <= nearStationThresholdMeters;
   }*/
-
-  double _calculateDistance(
-    double lat1,
-    double lng1,
-    double lat2,
-    double lng2,
-  ) {
-    const earthRadius = 6371000.0;
-    final dLat = _toRad(lat2 - lat1);
-    final dLng = _toRad(lng2 - lng1);
-    final a =
-        sin(dLat / 2) * sin(dLat / 2) +
-        cos(_toRad(lat1)) * cos(_toRad(lat2)) * sin(dLng / 2) * sin(dLng / 2);
-    final c = 2 * atan2(sqrt(a), sqrt(1 - a));
-    return earthRadius * c;
-  }
-
-  double _toRad(double deg) => deg * pi / 180;
 
   int? _walkMinutesToDestination() {
     if (_currentPosition == null) return null;
@@ -732,8 +677,17 @@ class _HomeScreenState extends State<HomeScreen> {
       _maybeShowQuickReportSheet();
     });
 
+    _refreshBusTimetable(station);
+  }
+
+  // 전정대는 고정 시간표를, 정문·외대는 실시간 도착 정보를 조회한다.
+  void _refreshBusTimetable(String station) {
     if (_isWeekend) {
-      _applyWeekendNoBusInfo(station);
+      _showNoBusInfo(
+        station,
+        arrival: '오늘 운행 정보가 없습니다',
+        reason: '주말에는 버스 운행 정보가 없습니다.',
+      );
       return;
     }
 
@@ -741,21 +695,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _loadJeonjeongdaeBusTimetable();
     } else if (station == '정문' || station == '외대') {
       _loadRealtimeBusTimetable(station);
-    }
-  }
-
-  String _stationDisplayName(String station) {
-    final l10n = AppLocalizations.of(context)!;
-
-    switch (station) {
-      case '정문':
-        return l10n.mainGateStation;
-      case '외대':
-        return l10n.oedaeStation;
-      case '전정대':
-        return l10n.jeonjeongdaeStation;
-      default:
-        return station;
     }
   }
 
@@ -780,9 +719,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  // 9번과 전정대 탑승 예측에 사용하는 기본 정원.
   static const int predictionCapacity = 30;
+
+  // 활성화하면 정문 탑승 예측과 홈 대기인원에 테스트 값을 사용한다.
   static const bool useTestMainGateWaitingCount = true;
   static const int testMainGateWaitingCount = 20;
+
+  // 정문에서 태울 수 있다고 보는 기본 정원의 비율.
   static const double mainGateBoardingRatio = 0.8;
 
   String _predictionBusKey(Map<String, dynamic> bus) {
@@ -810,6 +754,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return max(1, (baseCapacity * mainGateBoardingRatio).floor()).toInt();
   }
 
+  // 차량번호를 우선 대조하고, 같은 노선 차량이 한 대일 때만 노선으로 연결한다.
   Map<String, dynamic>? _findMatchingMainGateBus(
     Map<String, dynamic> oedaeBus,
     List<Map<String, dynamic>> mainGateArrivals,
@@ -828,6 +773,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
+  // 외대는 같은 차량의 예상 정문 탑승 인원을 뺀 뒤 남은 정원을 사용한다.
+  // 정문 데이터로 차량을 연결하지 못하면 외대 실시간 좌석 정보로 계산한다.
   Map<String, dynamic> _getBoardingRuleForBus(
     String stationName,
     Map<String, dynamic> bus, {
@@ -934,6 +881,8 @@ class _HomeScreenState extends State<HomeScreen> {
     };
   }
 
+  /// 정류장의 대기인원과 도착 목록으로 처음 탑승 가능한 버스를 찾는다.
+  /// [excludedBusKey]가 있으면 탑승하지 못한 이전 버스를 재예측에서 제외한다.
   Future<Map<String, dynamic>?> _calculateBoardingPrediction(
     String stationName, {
     String? excludedBusKey,
@@ -1269,10 +1218,11 @@ class _HomeScreenState extends State<HomeScreen> {
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.serverConnectionFailed)));
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _isOpeningPrediction = false;
         });
+      }
     }
   }
 
@@ -1494,7 +1444,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Text(
                                   l10n.quickReportTitle(
-                                    _stationDisplayName(stationName),
+                                    stationDisplayName(context, stationName),
                                   ),
                                   style: const TextStyle(
                                     fontSize: 18,
@@ -1670,7 +1620,7 @@ class _HomeScreenState extends State<HomeScreen> {
           SnackBar(
             content: Text(
               l10n.quickReportSuccess(
-                _stationDisplayName(stationName),
+                stationDisplayName(context, stationName),
                 _congestionDisplayText(congestionLevel),
               ),
             ),
@@ -1781,15 +1731,22 @@ class _HomeScreenState extends State<HomeScreen> {
           stationData['정문']!['waiting'] = count;
         });
       }
-    } catch (e) {}
+    } catch (_) {
+      // 대기인원을 갱신하지 못하면 직전에 표시한 값을 유지한다.
+    }
   }
 
-  void _applyWeekendNoBusInfo(String stationName) {
+  /// 버스 정보가 비어 있을 때 안내 문구와 해당 정류장의 대기 상태를 갱신한다.
+  void _showNoBusInfo(
+    String stationName, {
+    required String arrival,
+    String reason = '',
+  }) {
     setState(() {
       stationData[stationName]!['recommend'] = '도보';
-      stationData[stationName]!['reason'] = '주말에는 버스 운행 정보가 없습니다.';
+      stationData[stationName]!['reason'] = reason;
       stationData[stationName]!['bus'] = '-';
-      stationData[stationName]!['arrival'] = '오늘 운행 정보가 없습니다';
+      stationData[stationName]!['arrival'] = arrival;
       stationData[stationName]!['arrivalMinute'] = 0;
       stationData[stationName]!['remainSeatCnt'] = null;
       stationData[stationName]!['crowded'] = null;
@@ -1810,21 +1767,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final arrivals = result['arrivals'] as List<dynamic>? ?? [];
       if (arrivals.isEmpty) {
-        setState(() {
-          stationData['전정대']!['recommend'] = '도보';
-          stationData['전정대']!['reason'] = '';
-          stationData['전정대']!['bus'] = '-';
-          stationData['전정대']!['arrival'] = '오늘 운행 정보가 없습니다';
-          stationData['전정대']!['arrivalMinute'] = 0;
-          stationData['전정대']!['remainSeatCnt'] = null;
-          stationData['전정대']!['crowded'] = null;
-          stationData['전정대']!['hasWheelchairReservation'] = false;
-          stationData['전정대']!['wheelchairReservationCount'] = 0;
-          stationData['전정대']!['hasBusInfo'] = false;
-          transportModeByStation['전정대'] = TransportMode.none;
-          myWaitingNumberByStation['전정대'] = null;
-          if (activeStation == '전정대') activeStation = null;
-        });
+        _showNoBusInfo('전정대', arrival: '오늘 운행 정보가 없습니다');
         return;
       }
 
@@ -1847,7 +1790,9 @@ class _HomeScreenState extends State<HomeScreen> {
             wheelchairReservationCount =
                 reservationResult['reservationCount'] as int? ?? 0;
           }
-        } catch (e) {}
+        } catch (_) {
+          // 탑승 예약을 확인하지 못해도 버스 도착 정보는 표시한다.
+        }
       }
 
       setState(() {
@@ -1864,7 +1809,9 @@ class _HomeScreenState extends State<HomeScreen> {
         stationData['전정대']!['hasBusInfo'] = true;
       });
       _updateRecommendation('전정대');
-    } catch (e) {}
+    } catch (_) {
+      // 도착 정보 갱신에 실패하면 기존 표시를 유지한다.
+    }
   }
 
   Future<void> _loadRealtimeBusTimetable(String stationName) async {
@@ -1877,21 +1824,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final arrivals = result['arrivals'] as List<dynamic>? ?? [];
       if (arrivals.isEmpty) {
-        setState(() {
-          stationData[stationName]!['recommend'] = '도보';
-          stationData[stationName]!['reason'] = '';
-          stationData[stationName]!['bus'] = '-';
-          stationData[stationName]!['arrival'] = '현재 도착 정보가 없습니다';
-          stationData[stationName]!['arrivalMinute'] = 0;
-          stationData[stationName]!['remainSeatCnt'] = null;
-          stationData[stationName]!['crowded'] = null;
-          stationData[stationName]!['hasWheelchairReservation'] = false;
-          stationData[stationName]!['wheelchairReservationCount'] = 0;
-          stationData[stationName]!['hasBusInfo'] = false;
-          transportModeByStation[stationName] = TransportMode.none;
-          myWaitingNumberByStation[stationName] = null;
-          if (activeStation == stationName) activeStation = null;
-        });
+        _showNoBusInfo(stationName, arrival: '현재 도착 정보가 없습니다');
         return;
       }
 
@@ -1914,7 +1847,9 @@ class _HomeScreenState extends State<HomeScreen> {
             wheelchairReservationCount =
                 reservationResult['reservationCount'] as int? ?? 0;
           }
-        } catch (e) {}
+        } catch (_) {
+          // 탑승 예약을 확인하지 못해도 버스 도착 정보는 표시한다.
+        }
       }
 
       setState(() {
@@ -1932,7 +1867,9 @@ class _HomeScreenState extends State<HomeScreen> {
         stationData[stationName]!['hasBusInfo'] = true;
       });
       _updateRecommendation(stationName);
-    } catch (e) {}
+    } catch (_) {
+      // 도착 정보 갱신에 실패하면 기존 표시를 유지한다.
+    }
   }
 
   @override
@@ -2001,7 +1938,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           child: Text(
-                            _stationDisplayName(station),
+                            stationDisplayName(context, station),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -2273,7 +2210,7 @@ class _RecommendationCard extends StatelessWidget {
                               const SizedBox(height: 5),
                               Text(
                                 wheelchairReservationCount > 1
-                                    ? '휠체어 예약자 ${wheelchairReservationCount}명'
+                                    ? '휠체어 예약자 $wheelchairReservationCount명'
                                     : '휠체어 예약자 있음',
                                 style: const TextStyle(
                                   color: Color(0xFFFFF176),

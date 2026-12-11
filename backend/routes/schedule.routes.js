@@ -1,5 +1,7 @@
+/** 사용자 시간표를 관리하고 서버 로컬 시각을 기준으로 다음 수업을 조회한다. */
 const express = require('express');
 const db = require('../db');
+const { getKoreanWeekday, timeToMinute } = require('../utils/local-time');
 
 const router = express.Router();
 
@@ -32,9 +34,43 @@ const isValidTime = (time) => {
   return true;
 };
 
-const timeToMinute = (time) => {
-  const [hour, minute] = time.split(':').map(Number);
-  return hour * 60 + minute;
+// 등록과 수정은 동일한 입력 검사를 같은 순서로 적용한다.
+const getScheduleValidationMessage = ({
+  userId,
+  normalizedDay,
+  normalizedStartTime,
+  normalizedEndTime,
+  normalizedBuildingName,
+  normalizedRoomNumber,
+}) => {
+  if (
+    !userId ||
+    !normalizedDay ||
+    !normalizedStartTime ||
+    !normalizedEndTime ||
+    !normalizedBuildingName ||
+    !normalizedRoomNumber
+  ) {
+    return '시간표 정보를 모두 입력해주세요.';
+  }
+
+  if (!allowedDays.includes(normalizedDay)) {
+    return '올바르지 않은 요일입니다.';
+  }
+
+  if (!allowedBuildings.includes(normalizedBuildingName)) {
+    return '올바르지 않은 강의 건물입니다.';
+  }
+
+  if (!isValidTime(normalizedStartTime) || !isValidTime(normalizedEndTime)) {
+    return '시간 형식이 올바르지 않습니다.';
+  }
+
+  if (timeToMinute(normalizedStartTime) >= timeToMinute(normalizedEndTime)) {
+    return '종료 시간은 시작 시간보다 늦어야 합니다.';
+  }
+
+  return null;
 };
 
 // 사용자 시간표 전체 조회
@@ -93,45 +129,18 @@ router.post('/', async (req, res) => {
   const normalizedBuildingName = buildingName?.trim();
   const normalizedRoomNumber = roomNumber?.trim();
 
-  if (
-    !userId ||
-    !normalizedDay ||
-    !normalizedStartTime ||
-    !normalizedEndTime ||
-    !normalizedBuildingName ||
-    !normalizedRoomNumber
-  ) {
+  const validationMessage = getScheduleValidationMessage({
+    userId,
+    normalizedDay,
+    normalizedStartTime,
+    normalizedEndTime,
+    normalizedBuildingName,
+    normalizedRoomNumber,
+  });
+  if (validationMessage !== null) {
     return res.status(400).json({
       success: false,
-      message: '시간표 정보를 모두 입력해주세요.',
-    });
-  }
-
-  if (!allowedDays.includes(normalizedDay)) {
-    return res.status(400).json({
-      success: false,
-      message: '올바르지 않은 요일입니다.',
-    });
-  }
-
-  if (!allowedBuildings.includes(normalizedBuildingName)) {
-    return res.status(400).json({
-      success: false,
-      message: '올바르지 않은 강의 건물입니다.',
-    });
-  }
-
-  if (!isValidTime(normalizedStartTime) || !isValidTime(normalizedEndTime)) {
-    return res.status(400).json({
-      success: false,
-      message: '시간 형식이 올바르지 않습니다.',
-    });
-  }
-
-  if (timeToMinute(normalizedStartTime) >= timeToMinute(normalizedEndTime)) {
-    return res.status(400).json({
-      success: false,
-      message: '종료 시간은 시작 시간보다 늦어야 합니다.',
+      message: validationMessage,
     });
   }
 
@@ -152,6 +161,7 @@ router.post('/', async (req, res) => {
       });
     }
 
+    // 시작/종료 시각이 맞닿은 수업은 허용하고 시간이 겹치는 경우를 조회한다.
     const [overlappingSchedules] = await db.query(
       `
       SELECT id
@@ -226,45 +236,18 @@ router.put('/:scheduleId', async (req, res) => {
   const normalizedBuildingName = buildingName?.trim();
   const normalizedRoomNumber = roomNumber?.trim();
 
-  if (
-    !userId ||
-    !normalizedDay ||
-    !normalizedStartTime ||
-    !normalizedEndTime ||
-    !normalizedBuildingName ||
-    !normalizedRoomNumber
-  ) {
+  const validationMessage = getScheduleValidationMessage({
+    userId,
+    normalizedDay,
+    normalizedStartTime,
+    normalizedEndTime,
+    normalizedBuildingName,
+    normalizedRoomNumber,
+  });
+  if (validationMessage !== null) {
     return res.status(400).json({
       success: false,
-      message: '시간표 정보를 모두 입력해주세요.',
-    });
-  }
-
-  if (!allowedDays.includes(normalizedDay)) {
-    return res.status(400).json({
-      success: false,
-      message: '올바르지 않은 요일입니다.',
-    });
-  }
-
-  if (!allowedBuildings.includes(normalizedBuildingName)) {
-    return res.status(400).json({
-      success: false,
-      message: '올바르지 않은 강의 건물입니다.',
-    });
-  }
-
-  if (!isValidTime(normalizedStartTime) || !isValidTime(normalizedEndTime)) {
-    return res.status(400).json({
-      success: false,
-      message: '시간 형식이 올바르지 않습니다.',
-    });
-  }
-
-  if (timeToMinute(normalizedStartTime) >= timeToMinute(normalizedEndTime)) {
-    return res.status(400).json({
-      success: false,
-      message: '종료 시간은 시작 시간보다 늦어야 합니다.',
+      message: validationMessage,
     });
   }
 
@@ -303,6 +286,7 @@ router.put('/:scheduleId', async (req, res) => {
       });
     }
 
+    // 시작/종료 시각이 맞닿은 수업은 허용하고 시간이 겹치는 경우를 조회한다.
     const [overlappingSchedules] = await db.query(
       `
       SELECT id
@@ -413,9 +397,8 @@ router.delete('/:scheduleId', async (req, res) => {
 router.get('/user/:userId/today/next', async (req, res) => {
   const { userId } = req.params;
 
-  const dayMap = ['일', '월', '화', '수', '목', '금', '토'];
   const now = new Date();
-  const today = dayMap[now.getDay()];
+  const today = getKoreanWeekday(now);
 
   if (!allowedDays.includes(today)) {
     return res.json({

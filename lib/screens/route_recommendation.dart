@@ -3,7 +3,7 @@ import 'dart:math';
 /// 추천 이동 수단
 enum RecommendedMode { bus, walk }
 
-/// 최종 추천 결과
+/// 추천 수단과 예상 소요 시간, 지각 여부, 화면에 표시할 이유를 담는다.
 class RouteDecision {
   final RecommendedMode mode;
 
@@ -38,23 +38,16 @@ class RouteDecision {
   bool get isWalk => mode == RecommendedMode.walk;
 }
 
+/// 탑승 예측과 위치·수업 정보를 바탕으로 버스 또는 도보를 추천한다.
 class RouteRecommender {
-  // ---------------------------------------------------------------------------
-  // 튜닝 상수
-  // ---------------------------------------------------------------------------
-
-  /// 도보 속도 (m/분). 약 1.1m/s. 캠퍼스 경사를 감안한 보수적 값.
-  /// 네이버/카카오 지도 기준(80m/분)을 쓰고 싶으면 80으로 바꾸면 됨.
+  /// 도보 소요 시간에 적용하는 분당 이동 거리(m). 약 1.1m/s.
   static const double walkingSpeedMetersPerMin = 67.0;
 
   /// 지구 반지름 (m) - Haversine 계산용
   static const double earthRadiusMeters = 6371000.0;
 
-  // ---------------------------------------------------------------------------
-  // 1) 의견 제보 혼잡도 -> 혼잡도 지수 p (1~4)
-  // ---------------------------------------------------------------------------
-
-  /// 여유=1, 보통=2, 약간 혼잡=3, 혼잡=4, 그 외(정보 없음/-)=0
+  /// 제보 혼잡도를 여유=1, 보통=2, 약간 혼잡=3, 혼잡=4로 변환한다.
+  /// 나머지 입력은 0을 반환한다.
   static int congestionLevelToIndex(String? level) {
     switch (level?.trim()) {
       case '여유':
@@ -70,25 +63,14 @@ class RouteRecommender {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 2) 보정 대기 인원 N_wait = MAX(N_app, 10p + 5)
-  // ---------------------------------------------------------------------------
-
-  /// [nApp]   : 앱/CCTV로 확인된 명시적 대기 인원 (없으면 0)
-  /// [p]      : 의견 제보 혼잡도 지수 (0~4)
-  ///
-  /// p == 0 (제보 없음)일 때는 근거 없이 +5를 더하지 않고 nApp 그대로 사용.
-  /// p >= 1 일 때만 10p+5(=15/25/35/45)를 비사용자 포함 추정치로 적용.
+  /// 확인된 대기 인원 [nApp]과 제보 기반 추정치 중 큰 값을 반환한다.
+  /// 추정치는 혼잡도 지수 [p]가 0 이하일 때 0이며, 양수일 때 10p + 5다.
   static int estimateWaitingCount({required int nApp, required int p}) {
     final reportEstimate = (p <= 0) ? 0 : (10 * p) + 5;
     return max(nApp, reportEstimate);
   }
 
-  // ---------------------------------------------------------------------------
-  // 3) 도보 시간 T_walk
-  // ---------------------------------------------------------------------------
-
-  /// 두 좌표 사이 직선 거리(m) - Haversine
+  /// 두 위도·경도 좌표 사이 지표면 거리를 Haversine 공식으로 계산한다(m).
   static double haversineMeters(
     double lat1,
     double lng1,
@@ -99,7 +81,8 @@ class RouteRecommender {
 
     final dLat = toRad(lat2 - lat1);
     final dLng = toRad(lng2 - lng1);
-    final a = sin(dLat / 2) * sin(dLat / 2) +
+    final a =
+        sin(dLat / 2) * sin(dLat / 2) +
         cos(toRad(lat1)) * cos(toRad(lat2)) * sin(dLng / 2) * sin(dLng / 2);
     final c = 2 * atan2(sqrt(a), sqrt(1 - a));
 
@@ -123,19 +106,10 @@ class RouteRecommender {
     return walkMinutesFromDistance(distance);
   }
 
-  // ---------------------------------------------------------------------------
-  // 4) 최종 판단 규칙 (Decision Rule)
-  //
-  //    T_bus_total = T_wait + T_travel
-  //    if (T_bus_total <= T_limit)  -> 버스
-  //    else                         -> min(T_bus_total, T_walk) 가장 빠른 수단
-  //
-  //    + 예외 처리:
-  //      - 버스 정보 없음(busTotal == null) -> 도보
-  //      - 도보 정보 없음(walk == null)     -> 버스
-  //      - 둘 다 없음                        -> 버스(기본값)로 두고 reason 안내
-  // ---------------------------------------------------------------------------
-
+  /// 버스 총 소요 시간은 [waitMinutes]와 [travelMinutes]의 합이다.
+  /// 버스로 [limitMinutes] 이내에 도착하면 버스를 우선한다. 그 외에는
+  /// [walkMinutes]와 버스 총 소요 시간이 더 짧은 쪽을 고르며, 같으면 버스를 고른다.
+  /// 한 수단의 소요 시간만 있으면 해당 수단을, 둘 다 없으면 버스를 반환한다.
   static RouteDecision decide({
     required int waitingCount, // N_wait
     required int failedBusCount, // K
@@ -158,25 +132,21 @@ class RouteRecommender {
       reason = waitMinutes == null
           ? '현재 확인 가능한 버스 도착 정보가 없어, 도보 이동을 함께 고려해 주세요.'
           : '도보 이동 정보를 확인할 수 없어, 현재 버스 도착 정보를 기준으로 안내합니다.';
-
     } else if (busTotal == null) {
-      // 탈 수 있는 버스가 없음 -> 도보
+      // 버스 총 소요 시간을 계산할 수 없으면 도보를 안내한다.
       mode = RecommendedMode.walk;
       reason = '대기 인원이 많아 가까운 버스 탑승이 어려울 수 있어, 도보 이동을 추천합니다.';
       willBeLate = (limitMinutes != null && walkMinutes! > limitMinutes);
-
     } else if (walkMinutes == null) {
-      // 위치 정보 없음 -> 버스
+      // 도보 소요 시간을 계산할 수 없으면 버스 정보를 기준으로 안내한다.
       mode = RecommendedMode.bus;
       reason = '도보 이동 정보를 확인할 수 없어, 현재 버스 도착 정보를 기준으로 안내합니다.';
       willBeLate = (limitMinutes != null && busTotal > limitMinutes);
-
     } else if (limitMinutes != null && busTotal <= limitMinutes) {
       // 버스로 수업 시간 안에 도착 가능 -> 버스 우선
       mode = RecommendedMode.bus;
       reason = '버스 도착 시간과 다음 수업까지 남은 시간을 기준으로, 버스 이동을 추천합니다.';
       willBeLate = false;
-
     } else {
       // 버스가 수업 시간을 못 맞추거나 수업 일정이 없음 -> 더 빠른 수단
       if (walkMinutes < busTotal) {

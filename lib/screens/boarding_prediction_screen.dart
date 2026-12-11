@@ -1,7 +1,11 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import '../l10n/app_localizations.dart';
 
+import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
+import '../utils/campus_stations.dart';
+
+/// 추천 버스 도착을 안내하고 미탑승 시 홈 화면에 재예측을 요청한다.
 class BoardingPredictionScreen extends StatefulWidget {
   final String stationName;
   final int waitingCountAtStart;
@@ -30,7 +34,6 @@ class _BoardingPredictionScreenState extends State<BoardingPredictionScreen> {
   late int _waitingCountAtStart;
   Map<String, dynamic>? _recommendedBus;
   late List<Map<String, dynamic>> _arrivals;
-  late bool _usesRealtimeWaitingCount;
 
   Timer? _arrivalTimer;
   DateTime? _recommendationCreatedAt;
@@ -38,28 +41,12 @@ class _BoardingPredictionScreenState extends State<BoardingPredictionScreen> {
   bool _isRefreshing = false;
   bool _boardingCompleted = false;
 
-  String _stationDisplayName(BuildContext context, String station) {
-    final l10n = AppLocalizations.of(context)!;
-
-    switch (station) {
-      case '정문':
-        return l10n.mainGateStation;
-      case '외대':
-        return l10n.oedaeStation;
-      case '전정대':
-        return l10n.jeonjeongdaeStation;
-      default:
-        return station;
-    }
-  }
-
   @override
   void initState() {
     super.initState();
     _waitingCountAtStart = widget.waitingCountAtStart;
     _recommendedBus = widget.recommendedBus;
     _arrivals = widget.arrivals;
-    _usesRealtimeWaitingCount = widget.usesRealtimeWaitingCount;
     _startArrivalTimer();
   }
 
@@ -128,6 +115,7 @@ class _BoardingPredictionScreenState extends State<BoardingPredictionScreen> {
     }
   }
 
+  // 최근 예측 시각부터 대기 시간을 재고, 도착 시 확인 버튼을 활성화한다.
   void _startArrivalTimer() {
     _arrivalTimer?.cancel();
     _hasRecommendedBusArrived = false;
@@ -184,7 +172,6 @@ class _BoardingPredictionScreenState extends State<BoardingPredictionScreen> {
         _waitingCountAtStart = result['waitingCountAtStart'] as int;
         _recommendedBus = result['recommendedBus'] as Map<String, dynamic>?;
         _arrivals = List<Map<String, dynamic>>.from(result['arrivals']);
-        _usesRealtimeWaitingCount = result['usesRealtimeWaitingCount'] == true;
       });
 
       _startArrivalTimer();
@@ -337,7 +324,7 @@ class _BoardingPredictionScreenState extends State<BoardingPredictionScreen> {
                   children: [
                     _InfoRow(
                       label: l10n.stopLabel,
-                      value: _stationDisplayName(context, widget.stationName),
+                      value: stationDisplayName(context, widget.stationName),
                     ),
                     const SizedBox(height: 12),
                     _InfoRow(

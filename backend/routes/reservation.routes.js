@@ -1,3 +1,4 @@
+/** 휠체어 사용자 예약과 예약별 탑승정보 조회를 처리한다. */
 const express = require('express');
 const db = require('../db');
 
@@ -14,17 +15,6 @@ function getTodayString() {
 }
 
 function isPastTime(reservedTime) {
-  /*const realNow = new Date();
-
-  // 테스트용: 오늘 14시로 가정
-  const now = new Date(
-    realNow.getFullYear(),
-    realNow.getMonth(),
-    realNow.getDate(),
-    14,
-    0
-  );*/
-
   const now = new Date();
 
   const [hour, minute] = reservedTime.split(':').map(Number);
@@ -40,6 +30,7 @@ function isPastTime(reservedTime) {
   return reservationDate < now;
 }
 
+// 서버 로컬 날짜가 바뀌면 기존 예약을 비우고 기준 날짜를 갱신한다.
 async function resetReservationsIfNewDay() {
   const today = getTodayString();
 
@@ -108,6 +99,7 @@ async function deleteExpiredReservations() {
   }
 }
 
+// 예약 등록·취소·전체 조회 전에 날짜를 초기화하고 지난 예약을 정리한다.
 async function syncReservationState() {
   await resetReservationsIfNewDay();
   await deleteExpiredReservations();
@@ -123,17 +115,17 @@ router.post('/', async (req, res) => {
     });
   }
 
-try {
-  await syncReservationState();
+  try {
+    await syncReservationState();
 
-  if (isPastTime(reservedTime)) {
-    return res.status(400).json({
-      success: false,
-      message: '이미 지난 시간은 예약할 수 없습니다.',
-    });
-  }
+    if (isPastTime(reservedTime)) {
+      return res.status(400).json({
+        success: false,
+        message: '이미 지난 시간은 예약할 수 없습니다.',
+      });
+    }
 
-  const [users] = await db.query(
+    const [users] = await db.query(
       'SELECT id, needs_wheelchair FROM users WHERE id = ?',
       [userId]
     );
@@ -331,10 +323,10 @@ router.delete('/', async (req, res) => {
     });
   }
 
-try {
-  await syncReservationState();
+  try {
+    await syncReservationState();
 
-  const [result] = await db.query(
+    const [result] = await db.query(
       `
       DELETE FROM reservations
       WHERE user_id = ?

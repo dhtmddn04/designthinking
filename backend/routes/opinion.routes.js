@@ -1,3 +1,4 @@
+/** 최근 혼잡도 제보를 저장하고 정류장별 집계를 제공한다. */
 const express = require('express');
 const db = require('../db');
 
@@ -13,9 +14,7 @@ const createEmptyLevelCounts = () => ({
   '혼잡': 0,
 });
 
-// 프론트의 _highlightLevel과 동일하게 동률이면 먼저 누적된 값 유지.
-// 즉 allowedLevels 순서상 여유 → 보통 → 약간 혼잡 → 혼잡 순서에서
-// 먼저 max가 된 값을 유지한다.
+// 동률이면 제보 화면의 표시 순서에서 먼저 나오는 단계를 선택한다.
 const getMostReportedLevel = (levelCounts) => {
   let selectedLevel = null;
   let selectedCount = 0;
@@ -30,6 +29,39 @@ const getMostReportedLevel = (levelCounts) => {
   }
 
   return selectedLevel;
+};
+
+/**
+ * 최근 5분간 최대 100건을 집계한다. reportCount는 조회된 모든 행의 수이며,
+ * levelCounts에는 단계별 건수를 담는다.
+ */
+const loadStopSummary = async (stopName) => {
+  const [reports] = await db.query(
+    `
+    SELECT congestion_level
+    FROM crowd_reports
+    WHERE stop_name = ?
+      AND created_at >= DATE_SUB(NOW(), INTERVAL 5 MINUTE)
+    ORDER BY created_at DESC
+    LIMIT 100
+    `,
+    [stopName]
+  );
+
+  const levelCounts = createEmptyLevelCounts();
+
+  for (const report of reports) {
+    if (levelCounts[report.congestion_level] !== undefined) {
+      levelCounts[report.congestion_level] += 1;
+    }
+  }
+
+  return {
+    stopName,
+    congestionLevel: getMostReportedLevel(levelCounts) ?? '정보 없음',
+    reportCount: reports.length,
+    levelCounts,
+  };
 };
 
 router.post('/', async (req, res) => {
@@ -153,37 +185,8 @@ router.get('/summary', async (req, res) => {
   }
 
   try {
-    const [reports] = await db.query(
-      `
-      SELECT congestion_level
-      FROM crowd_reports
-      WHERE stop_name = ?
-        AND created_at >= DATE_SUB(NOW(), INTERVAL 5 MINUTE)
-      ORDER BY created_at DESC
-      LIMIT 100
-      `,
-      [normalizedStopName]
-    );
-
-    const levelCounts = createEmptyLevelCounts();
-
-    for (const report of reports) {
-      if (levelCounts[report.congestion_level] !== undefined) {
-        levelCounts[report.congestion_level] += 1;
-      }
-    }
-
-    const congestionLevel = getMostReportedLevel(levelCounts);
-
-    return res.json({
-      success: true,
-      summary: {
-        stopName: normalizedStopName,
-        congestionLevel: congestionLevel ?? '정보 없음',
-        reportCount: reports.length,
-        levelCounts,
-      },
-    });
+    const summary = await loadStopSummary(normalizedStopName);
+    return res.json({ success: true, summary });
   } catch (error) {
     console.error(error);
 
@@ -199,34 +202,7 @@ router.get('/summary/all', async (req, res) => {
     const summaries = {};
 
     for (const stopName of allowedStops) {
-      const [reports] = await db.query(
-        `
-        SELECT congestion_level
-        FROM crowd_reports
-        WHERE stop_name = ?
-          AND created_at >= DATE_SUB(NOW(), INTERVAL 5 MINUTE)
-        ORDER BY created_at DESC
-        LIMIT 100
-        `,
-        [stopName]
-      );
-
-      const levelCounts = createEmptyLevelCounts();
-
-      for (const report of reports) {
-        if (levelCounts[report.congestion_level] !== undefined) {
-          levelCounts[report.congestion_level] += 1;
-        }
-      }
-
-      const congestionLevel = getMostReportedLevel(levelCounts);
-
-      summaries[stopName] = {
-        stopName,
-        congestionLevel: congestionLevel ?? '정보 없음',
-        reportCount: reports.length,
-        levelCounts,
-      };
+      summaries[stopName] = await loadStopSummary(stopName);
     }
 
     return res.json({

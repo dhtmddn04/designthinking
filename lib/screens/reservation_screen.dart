@@ -1,8 +1,13 @@
-import 'package:flutter/material.dart';
-import '../services/api_service.dart';
-import '../l10n/app_localizations.dart';
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
+import '../services/api_service.dart';
+import '../utils/campus_stations.dart';
+import '../utils/campus_time.dart';
+
+/// 휠체어 사용자 예약·취소와 9번 저상버스 탑승권을 표시하는 탭.
 class ReservationScreen extends StatefulWidget {
   final int? userId;
   final bool needsWheelchair;
@@ -23,29 +28,9 @@ class _ReservationScreenState extends State<ReservationScreen> {
   final Map<String, String> myReservedTimesByStop = {};
   final Map<String, Set<String>> occupiedTimesByStop = {};
 
-  bool get _isWeekend {
-    final now = DateTime.now();
-
-    return now.weekday == DateTime.saturday || now.weekday == DateTime.sunday;
-    //return false;
-  }
+  bool get _isWeekend => isWeekend(DateTime.now());
 
   Timer? _reservationTimer;
-
-  String _stopDisplayName(String stop) {
-    final l10n = AppLocalizations.of(context)!;
-
-    switch (stop) {
-      case '정문':
-        return l10n.mainGateStation;
-      case '외대':
-        return l10n.oedaeStation;
-      case '전정대':
-        return l10n.jeonjeongdaeStation;
-      default:
-        return stop;
-    }
-  }
 
   @override
   void initState() {
@@ -68,8 +53,6 @@ class _ReservationScreenState extends State<ReservationScreen> {
   }
 
   bool _isPastTime(String time) {
-    //final realNow = DateTime.now();
-    //final now = DateTime(realNow.year, realNow.month, realNow.day, 14, 0);
     final now = DateTime.now();
 
     final parts = time.split(':');
@@ -122,18 +105,12 @@ class _ReservationScreenState extends State<ReservationScreen> {
           }
         });
       }
-    } catch (e) {
-      //if (!context.mounted) return;
-
-      //final l10n = AppLocalizations.of(context)!;
-
-      //ScaffoldMessenger.of(
-      //  context,
-      //).showSnackBar(SnackBar(content: Text(l10n.reservationLoadFailed)));
+    } catch (_) {
+      // 새 목록을 불러오지 못해도 기존 예약과 점유 시간 표시는 유지한다.
     }
   }
 
-  final List<String> stops = ['정문', '외대', '전정대'];
+  final List<String> stops = [...campusStationNames];
 
   final List<String> times = [
     '9:00',
@@ -221,7 +198,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       child: Text(
-                        _stopDisplayName(stop),
+                        stationDisplayName(context, stop),
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -254,7 +231,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
     );
   }
 
-  void _showInvalidTimeDialog() {
+  void _showReservationUnavailableDialog(String message) {
     final l10n = AppLocalizations.of(context)!;
 
     showDialog(
@@ -265,107 +242,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
             l10n.reservationNotAvailableTitle,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
-          content: Text(l10n.invalidReservationTime),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: Text(l10n.ok),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showAlreadyReservedDialog() {
-    final l10n = AppLocalizations.of(context)!;
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(
-            l10n.reservationNotAvailableTitle,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          content: Text(l10n.alreadyReservedTime),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: Text(l10n.ok),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showAlreadyHasReservationDialog() {
-    final l10n = AppLocalizations.of(context)!;
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(
-            l10n.reservationNotAvailableTitle,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          content: Text(l10n.alreadyHasReservation),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: Text(l10n.ok),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showAlreadyHasSameTimeReservationDialog() {
-    final l10n = AppLocalizations.of(context)!;
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(
-            l10n.reservationNotAvailableTitle,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          content: Text(l10n.alreadyHasSameTimeReservation),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: Text(l10n.ok),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showNotAllowedDialog() {
-    final l10n = AppLocalizations.of(context)!;
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(
-            l10n.reservationNotAvailableTitle,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          content: Text(l10n.notReservationTarget),
+          content: Text(message),
           actions: [
             TextButton(
               onPressed: () {
@@ -416,7 +293,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
     }
 
     if (!widget.needsWheelchair) {
-      _showNotAllowedDialog();
+      _showReservationUnavailableDialog(l10n.notReservationTarget);
       return;
     }
 
@@ -428,7 +305,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
     }
 
     if (_hasMyReservationAtSameTime(time)) {
-      _showAlreadyHasSameTimeReservationDialog();
+      _showReservationUnavailableDialog(l10n.alreadyHasSameTimeReservation);
       return;
     }
 
@@ -523,6 +400,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
     return l10n.lowFloorBus9;
   }
 
+  // 선택한 예약 시간으로 저장된 탑승정보 또는 새 추천 결과를 조회한다.
   Future<void> _showTicketBottomSheet(String time) async {
     final l10n = AppLocalizations.of(context)!;
 
@@ -631,7 +509,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
 
                     _ticketInfoBox(
                       label: l10n.stopLabel,
-                      value: _stopDisplayName(stop),
+                      value: stationDisplayName(this.context, stop),
                     ),
                     const SizedBox(height: 12),
 
@@ -689,7 +567,10 @@ class _ReservationScreenState extends State<ReservationScreen> {
             style: TextStyle(fontWeight: FontWeight.w800),
           ),
           content: Text(
-            l10n.reservationCompletedMessage(_stopDisplayName(stop), time),
+            l10n.reservationCompletedMessage(
+              stationDisplayName(this.context, stop),
+              time,
+            ),
             style: const TextStyle(fontSize: 14, height: 1.5),
           ),
           actions: [
@@ -802,7 +683,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
           child: ListView.separated(
             physics: const NeverScrollableScrollPhysics(),
             itemCount: times.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
               final time = times[index];
               final String? myReservedTime =
@@ -870,22 +751,30 @@ class _ReservationScreenState extends State<ReservationScreen> {
                               }
 
                               if (isPastTime) {
-                                _showInvalidTimeDialog();
+                                _showReservationUnavailableDialog(
+                                  l10n.invalidReservationTime,
+                                );
                                 return;
                               }
 
                               if (isReservedByOther) {
-                                _showAlreadyReservedDialog();
+                                _showReservationUnavailableDialog(
+                                  l10n.alreadyReservedTime,
+                                );
                                 return;
                               }
 
                               if (hasMyReservationAtSameTime) {
-                                _showAlreadyHasSameTimeReservationDialog();
+                                _showReservationUnavailableDialog(
+                                  l10n.alreadyHasSameTimeReservation,
+                                );
                                 return;
                               }
 
                               if (hasMyReservationAtStop && !isMyReservation) {
-                                _showAlreadyHasReservationDialog();
+                                _showReservationUnavailableDialog(
+                                  l10n.alreadyHasReservation,
+                                );
                                 return;
                               }
 

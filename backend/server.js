@@ -1,3 +1,4 @@
+/** Express 라우터를 등록하고 저상버스 탑승 추천 작업을 실행한다. */
 
 require('dotenv').config();
 
@@ -49,6 +50,7 @@ app.get('/api/db-test', async (req, res) => {
   }
 });
 
+// 고정 예시 응답. 앱의 실시간 도착·혼잡도 조회는 별도 라우터를 사용한다.
 app.get('/api/home/stations', (req, res) => {
   res.json({
     stations: [

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// 앱 표시 언어를 로컬에 저장하고 MaterialApp에 변경을 알린다.
 class LocaleController {
   static const String _languageCodeKey = 'languageCode';
 

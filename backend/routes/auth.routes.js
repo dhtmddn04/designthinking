@@ -1,8 +1,18 @@
+/** 회원가입, 로그인과 사용자 프로필 조회·수정을 처리한다. */
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 
 const router = express.Router();
+
+// DB의 숫자형 휠체어 여부를 앱의 boolean 필드로 변환하고,
+// 인증에 사용한 비밀번호 해시는 응답에서 제외한다.
+const toUserResponse = (user) => ({
+  id: user.id,
+  username: user.username,
+  phone: user.phone,
+  needsWheelchair: user.needs_wheelchair === 1,
+});
 
 router.post('/signup', async (req, res) => {
   const { username, password, phone, needsWheelchair } = req.body;
@@ -103,12 +113,7 @@ router.post('/login', async (req, res) => {
     return res.json({
       success: true,
       message: '로그인 성공',
-      user: {
-        id: user.id,
-        username: user.username,
-        phone: user.phone,
-        needsWheelchair: user.needs_wheelchair === 1,
-      },
+      user: toUserResponse(user),
     });
   } catch (error) {
     console.error(error);
@@ -145,12 +150,7 @@ router.get('/profile/:userId', async (req, res) => {
 
     return res.json({
       success: true,
-      user: {
-        id: user.id,
-        username: user.username,
-        phone: user.phone,
-        needsWheelchair: user.needs_wheelchair === 1,
-      },
+      user: toUserResponse(user),
     });
   } catch (error) {
     console.error(error);

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../l10n/app_localizations.dart';
 import '../services/locale_controller.dart';
 import 'home_screen.dart';
-import 'reservation_screen.dart';
 import 'opinion_screen.dart';
 import 'profile_screen.dart';
-import '../l10n/app_localizations.dart';
+import 'reservation_screen.dart';
 
+/// 하단 탭을 관리하고 로그인·프로필 상태를 각 탭에 전달한다.
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
 
@@ -42,6 +44,7 @@ class _MainScreenState extends State<MainScreen> {
     _restoreAutoLogin();
   }
 
+  // 자동 로그인이 선택되고 저장된 사용자 정보가 있을 때 홈 탭으로 진입한다.
   Future<void> _restoreAutoLogin() async {
     try {
       final bool autoLogin = await _prefs.getBool(_autoLoginKey) ?? false;

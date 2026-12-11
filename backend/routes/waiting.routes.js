@@ -1,11 +1,11 @@
+/** CCTV 프로그램이 전송한 정류장별 최신 대기인원을 제공한다. */
 const express = require('express');
 
 const router = express.Router();
 
 const allowedStations = ['정문', '외대', '전정대'];
 
-// 실시간 CCTV 대기인원 저장용
-// 지금은 정문 웹캠만 사용하므로 정문 값이 실제로 갱신됨
+// 집계는 메모리에 유지한다. 정류장별 최초 수신 전 값은 0명, 갱신 시각은 null이다.
 const waitingCounts = {
   정문: {
     count: 0,

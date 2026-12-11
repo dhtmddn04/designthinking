@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+/// 현재 표시 언어에 체크를 표시하고 언어 변경을 요청하는 메뉴 버튼.
 class LanguageIconButton extends StatelessWidget {
   final String languageCode;
   final Future<void> Function(String code) onSelected;
