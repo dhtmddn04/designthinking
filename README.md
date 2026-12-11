@@ -100,7 +100,7 @@ KHU BUS는 경희대학교 국제캠퍼스에서 다음 수업까지 15분 안�
     <td width="33.33%" align="center" valign="top">
       <img src="docs/images/icons/user-blue.svg" width="72" alt="이채원 프로필 아이콘" />
       <h3>이채원</h3>
-      <p><strong>Team Lead / Development</strong></p>
+      <p><strong>Team Lead / Develop&shy;ment</strong></p>
       <p>
         사용자 조사<br>
         홈·탑승예측<br>
@@ -110,7 +110,7 @@ KHU BUS는 경희대학교 국제캠퍼스에서 다음 수업까지 15분 안�
     <td width="33.33%" align="center" valign="top">
       <img src="docs/images/icons/user-blue.svg" width="72" alt="오승우 프로필 아이콘" />
       <h3>오승우</h3>
-      <p><strong>Backend / Development</strong></p>
+      <p><strong>Backend / Develop&shy;ment</strong></p>
       <p>
         API·DB 연동<br>
         저상버스 예약<br>
@@ -120,7 +120,7 @@ KHU BUS는 경희대학교 국제캠퍼스에서 다음 수업까지 15분 안�
     <td width="33.33%" align="center" valign="top">
       <img src="docs/images/icons/user-blue.svg" width="72" alt="윤준영 프로필 아이콘" />
       <h3>윤준영</h3>
-      <p><strong>Algorithm / Development</strong></p>
+      <p><strong>Algo&shy;rithm / Develop&shy;ment</strong></p>
       <p>
         이동 추천<br>
         혼잡도 제보<br>
