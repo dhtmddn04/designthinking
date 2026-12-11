@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="406" height="30" viewBox="0 0 406 30" role="img" aria-labelledby="title">
+  <title id="title">Flutter, Dart, Node.js, MySQL, YOLOv8n</title>
+  <g fill="#2563EB">
+    <rect x="0" y="0" width="78" height="30" rx="7"/>
+    <rect x="82" y="0" width="78" height="30" rx="7"/>
+    <rect x="164" y="0" width="78" height="30" rx="7"/>
+    <rect x="246" y="0" width="78" height="30" rx="7"/>
+    <rect x="328" y="0" width="78" height="30" rx="7"/>
+  </g>
+  <g fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="14" font-weight="650" text-anchor="middle">
+    <text x="39" y="20">Flutter</text>
+    <text x="121" y="20">Dart</text>
+    <text x="203" y="20">Node.js</text>
+    <text x="285" y="20">MySQL</text>
+    <text x="367" y="20">YOLOv8n</text>
+  </g>
+</svg>

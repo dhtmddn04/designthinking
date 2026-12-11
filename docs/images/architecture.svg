@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="278" viewBox="0 0 660 278" role="img" aria-labelledby="title description">
+  <title id="title">KHU BUS 시스템 아키텍처</title>
+  <desc id="description">Flutter 앱은 Express와 REST API로 통신하고 기기에서 탑승편과 이동 수단을 계산합니다. Express는 MySQL 데이터를 조회하거나 저장하고 GBIS에 도착 정보를 요청합니다. Python 웹캠 모듈은 대기인원을 Express로 보냅니다.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M1 1l6 3-6 3" fill="none" stroke="#64748B" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <g fill="none" stroke="#64748B" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M203 55h25" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M432 55h25" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M298 110v34H178v22" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M482 166v-22H362v-34" marker-end="url(#arrow)"/>
+  </g>
+  <g fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5">
+    <rect x="4" y="4" width="196" height="102" rx="14"/>
+    <rect x="232" y="4" width="196" height="102" rx="14"/>
+    <rect x="460" y="4" width="196" height="102" rx="14"/>
+  </g>
+  <g fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5">
+    <rect x="64" y="170" width="228" height="102" rx="14"/>
+    <rect x="368" y="170" width="228" height="102" rx="14"/>
+  </g>
+  <g font-family="system-ui, sans-serif" text-anchor="middle">
+    <g fill="#172554" font-size="23" font-weight="700">
+      <text x="102" y="46">Flutter</text>
+      <text x="330" y="46" font-size="22">Node.js · Express</text>
+      <text x="558" y="46">MySQL</text>
+      <text x="178" y="213">GBIS API</text>
+      <text x="482" y="213" font-size="22">YOLOv8n · OpenCV</text>
+    </g>
+    <g fill="#334155" font-size="19">
+      <text x="102" y="76">탑승 예측·이동 추천</text>
+      <text x="330" y="76">REST API</text>
+      <text x="558" y="76">데이터 조회·저장</text>
+      <text x="178" y="243">버스 도착·좌석 정보</text>
+      <text x="482" y="243">Python · 대기인원 전송</text>
+    </g>
+  </g>
+</svg>

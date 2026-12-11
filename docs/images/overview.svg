@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="138" viewBox="0 0 660 138" role="img" aria-labelledby="title">
+  <title id="title">지원 정류장 3곳, 버스 노선 5개, 목적지 건물 8곳</title>
+  <g fill="#EFF6FF" stroke="#94A3B8">
+    <rect x="1" y="1" width="209" height="136" rx="16"/>
+    <rect x="225.5" y="1" width="209" height="136" rx="16"/>
+    <rect x="450" y="1" width="209" height="136" rx="16"/>
+  </g>
+  <g font-family="system-ui, sans-serif" text-anchor="middle">
+    <g fill="#1E40AF" font-size="51" font-weight="700">
+      <text x="105.5" y="70">3<tspan font-size="25" dx="3">곳</tspan></text>
+      <text x="330" y="70">5<tspan font-size="25" dx="3">개</tspan></text>
+      <text x="554.5" y="70">8<tspan font-size="25" dx="3">곳</tspan></text>
+    </g>
+    <g fill="#334155" font-size="23" font-weight="500">
+      <text x="105.5" y="107">지원 정류장</text>
+      <text x="330" y="107">지원 버스 노선</text>
+      <text x="554.5" y="107">목적지 건물</text>
+    </g>
+  </g>
+</svg>
