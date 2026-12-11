@@ -90,43 +90,49 @@ KHU BUS는 경희대학교 국제캠퍼스에서 다음 수업까지 15분 안�
 
 정문 웹캠에서 Express로 인원을 보내는 경로는 구현되어 있습니다. **현재 앱은 정문 기초 대기인원으로 테스트값 20명을 사용합니다.** [정류장별 데이터 흐름](docs/ARCHITECTURE.md#정류장별-도착-데이터)
 
-## Team IDLE
+<h2>Team IDLE</h2>
 
-경희대학교 디자인적 사고
+<p>경희대학교 디자인적 사고</p>
 
 <!-- 실제 사진을 추가하면 해당 팀원 img의 src를 docs/images/team/chaewon.png, docs/images/team/seungwoo.png, docs/images/team/junyoung.png 중 대응 경로로 바꿉니다. 정사각형 이미지를 사용하고 alt에 팀원 이름을 넣습니다. -->
-<table align="center" width="100%">
-  <tbody>
-    <tr>
-      <td align="center" valign="top" width="33%">
-        <img src="docs/images/icons/user.svg" alt="" width="56" height="56"><br>
-        <strong>이채원</strong><br>
-        <sub>Team Lead /<br>Develop&shy;ment</sub><br><br>
+<table width="100%">
+  <tr>
+    <td width="33.33%" align="center" valign="top">
+      <img src="docs/images/icons/user-blue.svg" width="72" alt="이채원 프로필 아이콘" />
+      <h3>이채원</h3>
+      <p><strong>Team Lead / Development</strong></p>
+      <p>
         사용자 조사<br>
-        홈·탑승 예측<br>
+        홈·탑승예측<br>
         웹캠 연동
-      </td>
-      <td align="center" valign="top" width="33%">
-        <img src="docs/images/icons/user.svg" alt="" width="56" height="56"><br>
-        <strong>오승우</strong><br>
-        <sub>Backend /<br>Develop&shy;ment</sub><br><br>
+      </p>
+    </td>
+    <td width="33.33%" align="center" valign="top">
+      <img src="docs/images/icons/user-blue.svg" width="72" alt="오승우 프로필 아이콘" />
+      <h3>오승우</h3>
+      <p><strong>Backend / Development</strong></p>
+      <p>
         API·DB 연동<br>
-        저상버스<br>
-        예약·탑승권
-      </td>
-      <td align="center" valign="top" width="33%">
-        <img src="docs/images/icons/user.svg" alt="" width="56" height="56"><br>
-        <strong>윤준영</strong><br>
-        <sub>Algorithm /<br>Develop&shy;ment</sub><br><br>
+        저상버스 예약<br>
+        탑승권
+      </p>
+    </td>
+    <td width="33.33%" align="center" valign="top">
+      <img src="docs/images/icons/user-blue.svg" width="72" alt="윤준영 프로필 아이콘" />
+      <h3>윤준영</h3>
+      <p><strong>Algorithm / Development</strong></p>
+      <p>
         이동 추천<br>
         혼잡도 제보<br>
         시연 영상
-      </td>
-    </tr>
-  </tbody>
+      </p>
+    </td>
+  </tr>
 </table>
 
-[팀원별 세부 기여](docs/DESIGN_PROCESS.md#팀원별-기여)
+<p>
+  <a href="docs/DESIGN_PROCESS.md#team-contributions">팀원별 세부 기여</a>
+</p>
 
 ## Technical Documentation
 
