@@ -24,7 +24,6 @@ KHU BUS는 정류장별 도착 정보와 대기인원으로 **내가 탈 수 있
 | 팀 · 교과목 | IDLE · 경희대학교 디자인적 사고 |
 | 개발 기간 | 2026.03.13 ~ 2026.06.20 |
 | 대상 | 경희대학교 국제캠퍼스 구성원 |
-| 구현 기준 | `refactor/final-cleanup`의 [`d768ff9`](https://github.com/dhtmddn04/designthinking/commit/d768ff9) |
 
 ## Background & Problem
 
