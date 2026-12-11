@@ -1,24 +1,6 @@
-# 리팩터링 검증과 한계
+# 현재 한계와 개선 방향
 
 [KHU BUS README](../README.md) · [사용자 설문 결과](DESIGN_PROCESS.md#사용자-설문)
-
-## 리팩터링
-
-Dart·JavaScript·Python 소스 24개를 정리한 리팩터링에서 주요 규칙의 한국어 주석을 보강하고 중복과 미사용 코드를 줄였습니다. [리팩터링 커밋 `d768ff9`](https://github.com/dhtmddn04/designthinking/commit/d768ff9)
-
-| 변경 | 적용 사례 |
-| --- | --- |
-| 정류장·시간 처리 공통화 | 앱에서 [정류장 이름·좌표](../lib/utils/campus_stations.dart)와 [시간표 파싱](../lib/utils/campus_time.dart), 서버에서 [요일·시각 변환](../backend/utils/local-time.js)을 공통 함수로 사용합니다. |
-| API 호출·응답 처리 공통화 | [버스 라우터](../backend/routes/bus.routes.js)는 실시간 응답 정규화 로직을 재사용합니다. [제보 라우터](../backend/routes/opinion.routes.js)는 단건·전체 요약에서 집계 함수를 공유하고, [인증 라우터](../backend/routes/auth.routes.js)는 로그인·프로필 조회용 사용자 응답을 공통 함수로 생성합니다. |
-| 전송·입력 검증 공통화 | [ApiService](../lib/services/api_service.dart)는 예약 취소·시간표 삭제의 JSON 요청 처리를 공유합니다. [시간표 라우터](../backend/routes/schedule.routes.js)는 등록·수정에서 공통 입력 검증을 사용합니다. |
-
-## 리팩터링 검증 범위
-
-이전 독립 검수 보고에서 리팩터링 전후 **백엔드 모의 응답 309/309건 일치**와 해당 비교 범위 내 신규 회귀 결함 미발견을 기록했습니다. 종합 판정은 **`CONDITIONAL PASS`**였습니다.
-
-`309/309`는 당시 모의 비교에 포함한 응답의 일치 건수입니다. 검수 원본은 제공되지 않았고, 당시 Flutter SDK 부재로 일부 검증은 재현되지 않았습니다. 저장소의 Flutter 위젯 테스트는 기본 카운터 템플릿을 확인하므로 KHU BUS의 추천·예약 기능 검증 범위에서 제외합니다. [Flutter 위젯 테스트](../test/widget_test.dart)
-
-## 현재 한계와 개선 방향
 
 | 현재 범위 | 후속 과제 |
 | --- | --- |

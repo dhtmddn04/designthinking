@@ -156,6 +156,6 @@ KHU BUS는 경희대학교 국제캠퍼스에서 다음 수업까지 15분 안�
 
 <p>
   <img src="docs/images/icons/document.svg" alt="" width="18" height="18">
-  <a href="docs/VALIDATION.md"><strong>Validation &amp; Limitations</strong></a><br>
-  리팩터링 검수 범위, 테스트 설정, 구현 한계와 개선 과제
+  <a href="docs/VALIDATION.md"><strong>Limitations &amp; Improvements</strong></a><br>
+  대기인원 테스트값, GPS 제한, 저상버스 운영 연동 등 현재 한계와 후속 과제
 </p>
