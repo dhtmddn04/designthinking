@@ -13,19 +13,46 @@
   <img src="docs/images/tech-stack.svg" alt="기술 스택: Flutter, Dart, Node.js, MySQL, YOLOv8n" width="406">
 </p>
 
-<p align="center">2026.03.13 — 2026.06.20 · Team IDLE</p>
+<p align="center">2026.03.13 — 2026.06.19 · Team IDLE</p>
 
 <p align="center">
-  <a href="https://drive.google.com/file/d/1i85eIuZN76Pu98GmppR7DOny7-ZIg2Kk/view"><img src="docs/images/icons/play.svg" alt="" width="18" height="18"> <strong>앱 시연 영상 보기</strong></a>
+  <a href="https://drive.google.com/file/d/1i85eIuZN76Pu98GmppR7DOny7-ZIg2Kk/view">
+    <strong>앱 시연 영상 보기</strong>
+  </a>
+  <br><br>
+  <a href="https://drive.google.com/file/d/1Q1vR57dkp_oRNDyw_xjXBDmCABXSkCAF/view?usp=sharing">
+    <strong>발표 PPT 보기</strong>
+  </a>
 </p>
 
 ## Overview
 
 KHU BUS는 경희대학교 국제캠퍼스에서 다음 수업까지 15분 안에 이동하는 학생을 돕습니다. 버스 도착 정보와 정류장 대기인원으로 **내가 탈 수 있을 것으로 예상되는 첫 버스**를 찾고, GPS와 개인 시간표를 바탕으로 버스를 기다릴지 지금 걸어갈지 안내합니다.
 
-<p align="center">
-  <img src="docs/images/overview.svg" alt="지원 정류장 3곳, 지원 버스 노선 5개, 지원 목적지 건물 8곳" width="660">
-</p>
+### 서비스 지원 범위
+
+<table>
+  <thead>
+    <tr>
+      <th align="left" width="120">구분</th>
+      <th align="left">지원 범위</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top">지원 정류장</td>
+      <td>정문 정류장, 외국어대학 정류장, 전자정보대학 정류장</td>
+    </tr>
+    <tr>
+      <td valign="top">지원 버스</td>
+      <td>1112, 9, 5100, 7000, M5107</td>
+    </tr>
+    <tr>
+      <td valign="top">목적지 건물</td>
+      <td>공학관, 외국어대학관, 체육대학관, 멀티미디어교육관, 생명과학대학관, 전자정보대학관, 예술디자인대학관, 국제학관</td>
+    </tr>
+  </tbody>
+</table>
 
 ## Preview
 
@@ -33,27 +60,13 @@ KHU BUS는 경희대학교 국제캠퍼스에서 다음 수업까지 15분 안�
 
 화면 코드 · [이동&nbsp;추천](lib/screens/home_screen.dart) · [탑승&nbsp;예측](lib/screens/boarding_prediction_screen.dart) · [저상버스&nbsp;예약](lib/screens/reservation_screen.dart) · [혼잡도&nbsp;제보](lib/screens/opinion_screen.dart)
 
-<!--
-아래 네 경로에 실제 앱 캡처를 추가한 뒤 이 주석에서 <table>부터 </table>까지 꺼내면 4열 미리보기가 표시됩니다.
-<table>
-  <thead>
-    <tr>
-      <th scope="col">이동 추천</th>
-      <th scope="col">탑승 예측</th>
-      <th scope="col">저상버스 예약</th>
-      <th scope="col">혼잡도 제보</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center" width="25%"><img src="docs/images/screenshots/home.png" alt="이동 추천 화면" width="160"></td>
-      <td align="center" width="25%"><img src="docs/images/screenshots/boarding-prediction.png" alt="탑승 예측 화면" width="160"></td>
-      <td align="center" width="25%"><img src="docs/images/screenshots/reservation.png" alt="저상버스 예약 화면" width="160"></td>
-      <td align="center" width="25%"><img src="docs/images/screenshots/congestion-report.png" alt="혼잡도 제보 화면" width="160"></td>
-    </tr>
-  </tbody>
-</table>
--->
+<p align="center">
+  <img src="docs/images/이동추천.png" alt="이동 추천 화면. 전정대에서 버스 탑승을 추천하고 5100번 도착 정보와 도보 선택지를 보여줍니다." width="160">
+  <img src="docs/images/탑승예측.png" alt="탑승 예측 화면. 1112번 예상 탑승편과 도착 예정 시각, 탑승 상태 선택 버튼을 보여줍니다." width="160">
+  <img src="docs/images/저상버스예약.png" alt="저상버스 예약 화면. 출발 정류장 선택과 시간대별 예약 및 탑승권 버튼을 보여줍니다." width="160">
+  <img src="docs/images/혼잡도제보.png" alt="혼잡도 제보 화면. 전정대 정류장의 혼잡도를 제보하고 최근 제보 집계를 확인할 수 있습니다." width="160">
+  <img src="docs/images/시간표.png" alt="개인 시간표 화면" width="160">
+</p>
 
 ## Key Features
 
@@ -90,46 +103,36 @@ KHU BUS는 경희대학교 국제캠퍼스에서 다음 수업까지 15분 안�
 
 정문 웹캠에서 Express로 인원을 보내는 경로는 구현되어 있습니다. **현재 앱은 정문 기초 대기인원으로 테스트값 20명을 사용합니다.** [정류장별 데이터 흐름](docs/ARCHITECTURE.md#정류장별-도착-데이터)
 
-<h2>Team IDLE</h2>
+## Team IDLE
 
-<table width="100%">
-  <tr>
-    <td width="33.33%" align="center" valign="top">
-      <img src="docs/images/icons/user-blue.svg" width="72" alt="이채원 프로필 아이콘" />
-      <h3>이채원</h3>
-      <p><strong>Team Lead / Develop&shy;ment</strong></p>
-      <p>
-        사용자 조사<br>
-        홈·탑승예측<br>
-        웹캠 연동
-      </p>
-    </td>
-    <td width="33.33%" align="center" valign="top">
-      <img src="docs/images/icons/user-blue.svg" width="72" alt="오승우 프로필 아이콘" />
-      <h3>오승우</h3>
-      <p><strong>Backend / Develop&shy;ment</strong></p>
-      <p>
-        API·DB 연동<br>
-        저상버스 예약<br>
-        탑승권
-      </p>
-    </td>
-    <td width="33.33%" align="center" valign="top">
-      <img src="docs/images/icons/user-blue.svg" width="72" alt="윤준영 프로필 아이콘" />
-      <h3>윤준영</h3>
-      <p><strong>Algo&shy;rithm / Develop&shy;ment</strong></p>
-      <p>
-        이동 추천<br>
-        혼잡도 제보<br>
-        시연 영상
-      </p>
-    </td>
-  </tr>
-</table>
+### 팀원별 기여도
 
-<p>
-  <a href="docs/DESIGN_PROCESS.md#team-contributions">팀원별 세부 기여</a>
-</p>
+#### 공동 기여
+
+사용자 조사 및 문제 정의, 프로토타입 설계, 앱 구현, 사용자 테스트 및 피드백 반영
+
+#### 개인별 기여
+
+이채원 (팀장)
+
+- 진행 관리
+- 탑승 예측 화면과 판정 로직 구현
+- CCTV 대기인원 API 개발 및 버스 도착·좌석 데이터 연동
+- 탑승 완료·대기 상태 처리
+
+오승우
+
+- 9번 저상버스 예약 화면과 탑승권 구현
+- Node.js·MySQL 기반 예약 API 개발
+- 중복 예약 방지 및 예약 가능 시간 검증
+- 경기버스정보시스템 API 연동
+
+윤준영
+
+- 남은 수업 시간, 버스 도착·혼잡도, 도보 소요 시간을 반영한 버스·도보 추천 로직 구현
+- GPS 기반 정류장 50m 이내 실시간 혼잡도 제보 구현
+
+[설계 과정과 팀원별 기여 요약](docs/DESIGN_PROCESS.md#team-contributions)
 
 ## Technical Documentation
 
