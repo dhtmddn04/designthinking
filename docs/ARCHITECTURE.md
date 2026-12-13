@@ -12,16 +12,9 @@
 | 영상 집계 | Python, Ultralytics YOLOv8n, OpenCV, `requests` |
 | 프로토타입 | 종이 프로토타입, Figma |
 
-```mermaid
-flowchart LR
-    GPS["기기 GPS"] --> APP["Flutter 앱"]
-    APP --> REC["탑승 예측·이동 수단 추천"]
-    APP <-->|"JSON REST API"| API["Node.js · Express"]
-    API <-->|"실시간 도착·좌석"| GBIS["GBIS"]
-    API <-->|"사용자·시간표·제보·예약"| DB[("MySQL")]
-    CAM["정문 웹캠 · YOLOv8n"] -->|"대기인원 POST"| API
-    API <-->|"최신 인원·갱신 시각"| MEM["서버 메모리"]
-```
+<p align="center">
+  <img src="images/architecture-data-flow.svg" alt="기기 GPS를 사용하는 Flutter 앱에서 탑승 예측과 이동 수단 추천을 계산합니다. 앱과 Node.js·Express는 JSON REST API로 통신합니다. 정문 웹캠은 YOLOv8n으로 집계한 대기인원을 Express에 POST로 보내고, Express는 GBIS에서 실시간 도착·좌석 정보를 조회하며 MySQL의 사용자·시간표·제보·예약 데이터와 서버 메모리의 최신 인원·갱신 시각을 조회하거나 저장합니다." width="360">
+</p>
 
 ## 데이터 흐름
 
