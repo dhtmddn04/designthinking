@@ -13,11 +13,16 @@
   <img src="docs/images/tech-stack.svg" alt="기술 스택: Flutter, Dart, Node.js, MySQL, YOLOv8n" width="406">
 </p>
 
-<p align="center">2026.03.13 — 2026.06.20 · Team IDLE</p>
+<p align="center">2026.03.13 — 2026.06.19 · Team IDLE</p>
 
 <p align="center">
-  <a href="https://drive.google.com/file/d/1i85eIuZN76Pu98GmppR7DOny7-ZIg2Kk/view"><img src="docs/images/icons/play.svg" alt="" width="18" height="18"> <strong>앱 시연 영상 보기</strong></a><br>
-  <a href="https://drive.google.com/file/d/1Q1vR57dkp_oRNDyw_xjXBDmCABXSkCAF/view?usp=sharing">발표 PPT 보기</a>
+  <a href="https://drive.google.com/file/d/1i85eIuZN76Pu98GmppR7DOny7-ZIg2Kk/view">
+    <strong>앱 시연 영상 보기</strong>
+  </a>
+  <br><br>
+  <a href="https://drive.google.com/file/d/1Q1vR57dkp_oRNDyw_xjXBDmCABXSkCAF/view?usp=sharing">
+    <strong>발표 PPT 보기</strong>
+  </a>
 </p>
 
 ## Overview
