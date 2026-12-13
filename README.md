@@ -24,9 +24,41 @@
 
 KHU BUS는 경희대학교 국제캠퍼스에서 다음 수업까지 15분 안에 이동하는 학생을 돕습니다. 버스 도착 정보와 정류장 대기인원으로 **내가 탈 수 있을 것으로 예상되는 첫 버스**를 찾고, GPS와 개인 시간표를 바탕으로 버스를 기다릴지 지금 걸어갈지 안내합니다.
 
-<p align="center">
-  <img src="docs/images/overview.svg" alt="지원 정류장 3곳, 지원 버스 노선 5개, 지원 목적지 건물 8곳" width="660">
-</p>
+<table align="center">
+  <thead>
+    <tr>
+      <th align="left" width="220">지원 정류장</th>
+      <th align="left" width="220">지원 버스</th>
+      <th align="left" width="220">목적지 건물</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="left" valign="top">
+        정문 정류장<br>
+        외국어대학 정류장<br>
+        전자정보대학 정류장
+      </td>
+      <td align="left" valign="top">
+        1112<br>
+        9<br>
+        5100<br>
+        7000<br>
+        M5107
+      </td>
+      <td align="left" valign="top">
+        공학관<br>
+        외국어대학관<br>
+        체육대학관<br>
+        멀티미디어교육관<br>
+        생명과학대학관<br>
+        전자정보대학관<br>
+        예술디자인대학관<br>
+        국제학관
+      </td>
+    </tr>
+  </tbody>
+</table>
 
 ## Preview
 
